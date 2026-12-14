@@ -473,8 +473,9 @@ html.compact .page-head { padding: 5px 12px; }
 html.compact .page-foot { padding: 5px 12px; }
 html.compact .course-thumb { height: 56px; }
 /* @media (max-width: 760px) 相当（横画面固定のためクラスで切り替え） */
-html.narrow .rec-grid, html.narrow .friend-grid { grid-template-columns: 1fr; }
-html.narrow .zk-detail { grid-template-columns: 1fr; }
+html.tiny .rec-grid, html.tiny .friend-grid { grid-template-columns: 1fr; }
+html.narrow .zk-detail { grid-template-columns: 200px minmax(0, 1fr); gap: 12px; }
+html.tiny .zk-detail { grid-template-columns: 1fr; }
 html.narrow .rt-item:nth-of-type(1) { display: none; }
 
 
