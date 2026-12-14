@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#06140d">
 <title>TURF DICE ターフダイス</title>
 <!-- 1ファイル版：CSS・JavaScript・画像（背景2枚・ちび馬12頭・競走馬カード12頭・競馬場3場・戦略カード8枚・ロゴの金の馬・優勝演出）を内蔵。分割版は TURF-DICE フォルダを参照 -->
@@ -69,7 +69,7 @@ html.rotated #app { inset: auto; top: 0; left: 0; transform-origin: 0 0; }
   linear-gradient(180deg, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, 0) 30%),
   linear-gradient(270deg, rgba(2, 10, 6, .55) 0%, rgba(2, 10, 6, 0) 38%),
   linear-gradient(0deg, rgba(0, 0, 0, .45) 0%, rgba(0, 0, 0, 0) 22%); }
-.title-wrap { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr minmax(230px, calc(var(--avw) * 31)); align-items: center; gap: calc(var(--avw) * 2); padding: calc(var(--avh) * 2.5) calc(var(--avw) * 3) calc(var(--avh) * 4) calc(var(--avw) * 3); }
+.title-wrap { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, calc(var(--avw) * 31)); align-items: center; gap: calc(var(--avw) * 2); padding: calc(var(--avh) * 2.5) calc(var(--avw) * 3) calc(var(--avh) * 4) calc(var(--avw) * 3); }
 .logo { align-self: start; justify-self: center; margin-top: calc(var(--avh) * 1); text-align: center; display: flex; flex-direction: column; align-items: center; }
 .logo-horse { display: block; height: clamp(44px, calc(var(--avh) * 15), 150px); width: auto; margin-bottom: -2.6vh; position: relative; z-index: 1;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .7)) drop-shadow(0 0 14px rgba(255, 200, 80, .25)); animation: horseIn 1s ease-out both; }
@@ -79,7 +79,7 @@ html.rotated #app { inset: auto; top: 0; left: 0; transform-origin: 0 0; }
 .laurel.right { transform: scaleX(-1); }
 .logo-main {
   font-family: var(--serif); font-weight: 900; font-style: italic; line-height: 1; white-space: nowrap;
-  font-size: clamp(40px, calc(var(--avw) * 8.6), 116px); letter-spacing: .01em; padding: 0 .08em;
+  font-size: clamp(28px, min(calc(var(--avw) * 8.6), calc(var(--avh) * 19)), 116px); letter-spacing: .01em; padding: 0 .08em;
   background: linear-gradient(180deg, #fffbe6 0%, #f6dc86 30%, #c39a2c 52%, #fbe7a4 68%, #94711c 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 0 #3d2c06) drop-shadow(0 0 1px #1a1203) drop-shadow(0 8px 16px rgba(0, 0, 0, .75));
@@ -110,7 +110,7 @@ html.rotated #app { inset: auto; top: 0; left: 0; transform-origin: 0 0; }
 .menu-btn:active { transform: scale(.98); filter: brightness(1.2); }
 .menu-btn svg { flex: none; width: clamp(18px, calc(var(--avw) * 2.6), 30px); height: auto; color: #e8c766; filter: drop-shadow(0 1px 1px #000); }
 .mb-t { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.mb-t b { font-family: var(--serif); font-weight: 800; font-size: clamp(13px, calc(var(--avw) * 1.9), 22px); letter-spacing: .06em; text-shadow: 0 2px 3px #000; }
+.mb-t b { font-family: var(--serif); font-weight: 800; font-size: clamp(12px, min(calc(var(--avw) * 1.9), calc(var(--avh) * 4.6)), 22px); letter-spacing: .06em; text-shadow: 0 2px 3px #000; }
 .mb-t small { font-family: var(--serif); font-size: clamp(7px, calc(var(--avw) * .85), 10px); letter-spacing: .24em; color: #e3cf93; margin-top: 2px; }
 .title-ver { position: absolute; left: 14px; bottom: 6px; font-family: var(--serif); font-size: 12px; color: #fff; text-shadow: 0 1px 3px #000; }
 .title-foot { position: absolute; bottom: 6px; right: 14px; font-size: 10px; color: rgba(255, 255, 255, .6); text-shadow: 0 1px 2px #000; }
@@ -558,7 +558,7 @@ html.compact .cr-actions .btn { padding: 9px 4px; font-size: 14px; }
 .slot-info b { font-family: var(--serif); color: var(--gold-l); }
 .slot-info small { font-size: 11px; color: var(--mute); }
 .rc-item .btn { padding: 7px 10px; font-size: 13px; flex: none; }
-.bk-code { width: 100%; height: 110px; margin: 6px 0; padding: 8px; border-radius: 6px; border: 1px solid var(--gold-d); background: #000; color: #cfe; font: 11px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; resize: vertical; -webkit-user-select: text; user-select: text; }
+.bk-code { width: 100%; height: 110px; margin: 6px 0; padding: 8px; border-radius: 6px; border: 1px solid var(--gold-d); background: #000; color: #cfe; font: 16px/1.4 ui-monospace, Menlo, monospace; word-break: break-all; resize: vertical; -webkit-user-select: text; user-select: text; }
 .bk-file { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--gold-l); cursor: pointer; }
 .bk-file input { font-size: 12px; color: var(--mute); }
 
@@ -840,6 +840,14 @@ html.compact .ev-img { max-width: 300px; }
 #btn-roll small { display: block; font-size: 10.5px; font-weight: 700; opacity: .9; max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 auto; }
 #btn-roll:not(.with-card) { background: linear-gradient(180deg, #2a6b46, #15452c); color: #fff; border-color: rgba(212, 175, 55, .6); font-size: 13px; }
 #btn-skip.invisible { visibility: hidden; }
+
+/* 横向きでも縦が狭い画面（Safariのツールバー表示中など） */
+html.short .menu { margin-top: 36px; gap: 4px; }
+html.short .menu-btn { padding-top: 4px; padding-bottom: 4px; }
+html.short .mb-t small { display: none; }
+html.short .title-foot { display: none; }
+html.short .menu { align-self: start; }
+@media (max-height: 290px) { html.short .menu { gap: 3px; } html.short .menu-btn { padding-top: 2px; padding-bottom: 2px; } }
 
 </style>
 </head>
@@ -6072,10 +6080,16 @@ window.TD = window.TD || {};
     root.style.setProperty('--avh', (ah / 100) + 'px');
     root.classList.toggle('compact', ah <= 440);
     root.classList.toggle('narrow', aw <= 760);
+    root.classList.toggle('short', ah <= 390);
     if (App.renderer) App.renderer.resize();
   }
-  window.addEventListener('resize', layout);
-  window.addEventListener('orientationchange', function () { setTimeout(layout, 250); });
+  /* iPhoneは回転直後に画面サイズの更新が遅れることがあるので、少し時間をおいて何度か測り直す */
+  function relayout() { layout(); [120, 350, 700, 1200].forEach(function (t) { setTimeout(layout, t); }); }
+  window.addEventListener('resize', relayout);
+  window.addEventListener('orientationchange', relayout);
+  window.addEventListener('pageshow', relayout);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
+  document.addEventListener('focusout', function (e) { if (e.target.matches && e.target.matches('input,textarea')) { window.scrollTo(0, 0); relayout(); } });
   document.addEventListener('pointerdown', function () {
     var so = window.screen && screen.orientation;
     if (!so || !so.lock || !('ontouchstart' in window)) return;
