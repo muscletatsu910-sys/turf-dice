@@ -4865,7 +4865,7 @@ window.TD = window.TD || {};
     opts = opts || {};
     if (h.isHall && h.hall) return hallCard(h, opts);
     return '<div class="hcard' + (opts.selected ? ' selected' : '') + (opts.compact ? ' compact' : '') + '" data-horse="' + h.id + '">' +
-      '<div class="hc-frame"><div class="hc-photo">' + horseImgTag(h) + (h.isHall ? '<span class="hc-no my">MY</span>' : '<span class="hc-no">No.' + h.id + '</span>') + styleBadge(h.style) + '<span class="fav-badge">★ 得意距離</span></div>' +
+      '<div class="hc-frame"><div class="hc-photo">' + horseImgTag(h) + (h.isGuest ? '<span class="hc-no guest">友達</span>' : h.isHall ? '<span class="hc-no my">MY</span>' : '<span class="hc-no">No.' + h.id + '</span>') + styleBadge(h.style) + '<span class="fav-badge">★ 得意距離</span></div>' +
       '<div class="hc-name">' + esc(h.name) + '</div>' +
       (opts.compact ? '<div class="hc-fav">得意 ' + h.bestDist + '</div>' : '') +
       abilityBars(h) +
@@ -5217,7 +5217,7 @@ window.TD = window.TD || {};
       cfg.entries.map(function (e) {
         var h = e.horse || TD.getHorse(e.horseId), cl = TD.clothColor(e.no);
         return '<tr class="' + (e.isPlayer ? 'me' : '') + '"><td><span class="cloth" style="background:' + cl[0] + ';color:' + cl[1] + '">' + e.no + '</span></td>' +
-          '<td class="nm">' + esc(h.name) + (h.favDist.indexOf(cfg.distance) >= 0 ? ' <span class="fav-tag">得意距離</span>' : '') + (TD.paceFavors(pace, h.style) ? ' <span class="fav-tag pace">展開有利</span>' : '') + surfTag(h, course) + (e.rival ? ' <span class="fav-tag rival">ライバル</span>' : '') + (h.isLegend ? ' <span class="fav-tag legend">伝説</span>' : '') + (h.isHall ? ' <span class="fav-tag my">MY</span>' : '') + '</td>' +
+          '<td class="nm">' + esc(h.name) + (h.favDist.indexOf(cfg.distance) >= 0 ? ' <span class="fav-tag">得意距離</span>' : '') + (TD.paceFavors(pace, h.style) ? ' <span class="fav-tag pace">展開有利</span>' : '') + surfTag(h, course) + (e.rival ? ' <span class="fav-tag rival">ライバル</span>' : '') + (h.isLegend ? ' <span class="fav-tag legend">伝説</span>' : '') + (h.isGuest ? ' <span class="fav-tag guest">友達</span>' : h.isHall ? ' <span class="fav-tag my">MY</span>' : '') + '</td>' +
           '<td class="pop p' + Math.min(e.pop, 4) + '">' + e.pop + '<small>番人気</small></td><td class="wt">' + TD.fmtWeight(e.weight, e.wdiff) + '</td><td>' + styleBadge(h.style) + '</td><td>' + condBadge(e.condition) + '</td>' +
           h.ability.map(function (v) { return '<td class="ab">' + v + '</td>'; }).join('') +
           '<td>' + (e.isPlayer ? '<span class="you">YOU</span>' : '<span class="cpu">CPU</span>') + '</td></tr>';
@@ -6011,7 +6011,7 @@ window.TD = window.TD || {};
         '<dt>チャンピオンシップ</dt><dd>1200m〜3200mの全5戦（G3→G1）を同じ馬で走り、着順ポイントの合計で総合優勝を目指す。</dd>' +
         '<dt>マイホース育成</dt><dd>自分だけの馬を育てて重賞制覇を目指す。何年でも続けられるが、いつか衰え期が来る。</dd>' +
         '<dt>レース観戦</dt><dd>全馬CPUのレースを実況付きで眺める。</dd>' +
-        '<dt>みんなで対戦（交代プレイ）</dt><dd>1台のスマホを順番に回して2〜4人で対戦。自分の番の前に「準備OK」画面が出るので、ほかの人に手札は見えません。空き枠はCPUが走ります。マイホースで出るときはハンデ付き。</dd></dl>') +
+        '<dt>みんなで対戦（交代プレイ）</dt><dd>1台のスマホを順番に回して2〜4人で対戦。自分の番の前に「準備OK」画面が出るので、ほかの人に手札は見えません。空き枠はCPUが走ります。マイホースで出るときはハンデ付き。友達が育てた馬も「馬コード」で読み込めば一緒に走らせられます（くわしくは「育成」）。</dd></dl>') +
       sec('career', 'マイホース育成の遊び方',
         '<ol class="ht-steps"><li>馬名・脚質・得意距離・見た目を決めてスタート（能力は低めから）</li>' +
         '<li>毎月「トレーニング」「休養」「レース」から1つ選ぶ</li>' +
@@ -6028,6 +6028,7 @@ window.TD = window.TD || {};
         '<p><b>ライバル</b>：育成ごとに1頭のライバルが現れ、重賞では本気（計画的＋α）で出てきます。対戦成績は画面に表示。</p>' +
         '<p><b>伝説に挑戦</b>：G1を勝ったマイホースが殿堂入りすると、シングルレースの「レースの種類」で選べます。相手は伝説の名馬5頭（区間能力の合計18〜21・スタミナランク2・毎ターン+' + TD.LEGEND_BONUS + '）。勝つと実績「伝説を超えた」。</p>' +
         '<p><b>引退後も出走できる</b>：殿堂入りした馬は、シングルレース・チャンピオンシップ・みんなで対戦の馬選びに「マイホース」として出てきます。育成で鍛えた能力・得意距離・適性・スタミナのまま走ります。</p>' +
+        '<p><b>友達の馬と対戦</b>：殿堂馬の「詳細」→「馬コードを作る」でコードを作り、LINEなどで友達に送ります。受け取った人は馬選び画面の「＋ 友達の馬を読み込む」に貼り付けると、<b>ゲスト馬</b>（青い「友達」マーク）として出走させられます。書き換えたコードは読み込めません。いらなくなったら「詳細」→「この馬を削除」。</p>' +
         '<p><b>血統</b>：引退した殿堂馬を親に選ぶと、親の得意な2区間の能力を少し受け継いでスタートできます。</p>') +
       sec('limit', '上限値まとめ', limitsHTML()) +
       sec('ach', '実績', '<p>「初勝利」「ハナ差の勝負師」「逃げ切り」など全' + TD.Ach.LIST.length + '個。条件を満たすと画面上に表示され、成績記録で一覧を見られます。</p>') +
