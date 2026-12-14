@@ -849,6 +849,16 @@ html.short .title-foot { display: none; }
 html.short .menu { align-self: start; }
 @media (max-height: 290px) { html.short .menu { gap: 3px; } html.short .menu-btn { padding-top: 2px; padding-bottom: 2px; } }
 
+/* 友達の馬（ゲスト馬） */
+.import-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.import-row small { color: var(--mute); font-size: 11px; }
+.hc-no.guest { background: linear-gradient(180deg, #4fc3f7, #1565c0); color: #fff; border-color: #bfe8ff; font-size: 10px; }
+.fav-tag.guest { background: rgba(79, 195, 247, .18); border-color: #4fc3f7; color: #bfe8ff; }
+.bk-msg { min-height: 1.2em; margin: 2px 0 0; font-size: 12px; color: var(--mute); }
+.bk-msg.ng { color: #ff8a80; }
+/* 長いモーダルでもボタンが常に見えるように */
+.modal-box .m-actions { position: sticky; bottom: -14px; margin-bottom: -14px; padding: 8px 0 12px; background: linear-gradient(180deg, rgba(4, 16, 10, 0), #04100a 35%); z-index: 2; }
+
 </style>
 </head>
 <body>
@@ -3616,6 +3626,7 @@ window.TD = window.TD || {};
   function save(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   var S = load();
   if (!S.slots) S.slots = [null, null, null];
+  if (!S.guests) S.guests = [];
   if (S.active && S.active.favDist) S.active.favDist = TD.normFav(S.active.favDist);   // 1000m・2200m追加前のデータを補完
 
   /* ---------------- 便利関数 ---------------- */
@@ -3667,12 +3678,18 @@ window.TD = window.TD || {};
       if (!rec.id) { rec.id = 'H' + ((Date.parse(rec.date) || 0) + i).toString(36); changed = true; }
       TD.extraHorses[rec.id] = hallHorse(rec);
     });
+    Object.keys(TD.extraHorses).forEach(function (k) { if (k.charAt(0) === 'G' && k.charAt(1) === '_') delete TD.extraHorses[k]; });
+    (S.guests || []).forEach(function (rec) {
+      var h = hallHorse(rec);
+      h.isGuest = true; h.desc = '友達が育てた殿堂入りの競走馬（' + rec.rank + '・' + rec.runs + '戦' + rec.wins + '勝）。';
+      TD.extraHorses[rec.id] = h;
+    });
     if (changed) save(S);
   }
   syncHall();
   /* 殿堂馬の詳細（馬選びのカードの「詳細」から） */
   function hallDetail(id) {
-    var rec = S.hall.find(function (r) { return r.id === id; }); if (!rec) return;
+    var rec = S.hall.concat(S.guests).find(function (r) { return r.id === id; }); if (!rec) return;
     var h = TD.getHorse(id), G = CAREER.growth[rec.growth || 'normal'] || CAREER.growth.normal;
     var titles = rec.titles || [], g1 = titles.filter(function (t) { return t.grade === 'G1'; }).length;
     var tl = titles.length ? titles.map(function (t) {
@@ -3682,7 +3699,7 @@ window.TD = window.TD || {};
     U().modal('<div class="hd">' +
       '<div class="hd-top"><div class="hd-photo"><img src="' + esc(h.image) + '" alt=""><span class="hc-title big">' + esc(rec.rank) + '</span></div>' +
       '<div class="hd-main"><h3>' + esc(rec.name) + '</h3>' +
-        '<div class="hd-tags">' + U().styleBadge(rec.style) + '<span class="fav-tag my">殿堂入り</span>' + (g1 ? '<span class="fav-tag">G1 ' + g1 + '勝</span>' : '') + '</div>' +
+        '<div class="hd-tags">' + U().styleBadge(rec.style) + (rec.guest ? '<span class="fav-tag guest">友達の馬</span>' : '<span class="fav-tag my">殿堂入り</span>') + (g1 ? '<span class="fav-tag">G1 ' + g1 + '勝</span>' : '') + '</div>' +
         '<table class="mini hd-t">' +
           '<tr><th>育成成績</th><td>' + rec.runs + '戦' + rec.wins + '勝・獲得賞金 ' + yen(rec.prize || 0) + '</td></tr>' +
           '<tr><th>成長型</th><td>' + G.name + '</td></tr>' +
@@ -3696,9 +3713,111 @@ window.TD = window.TD || {};
           (rec.rival && TD.getHorse(rec.rival.id) ? '<tr><th>ライバル</th><td>' + esc(TD.getHorse(rec.rival.id).name) + '（' + rec.rival.w + '勝' + rec.rival.l + '敗）</td></tr>' : '') +
         '</table></div></div>' +
       '<h4 class="rd-sub">勝った重賞</h4><ul class="hd-titles">' + tl + '</ul>' +
-      '<div class="m-actions"><button class="btn" data-close>閉じる</button></div></div>');
+      '<div class="m-actions"><button class="btn" data-close>閉じる</button>' +
+        (rec.guest ? '<button class="btn danger" id="hd-del">この馬を削除</button>' : '<button class="btn btn-gold" id="hd-code">馬コードを作る</button>') + '</div></div>');
+    var bc = document.getElementById('hd-code'), bd = document.getElementById('hd-del');
+    if (bc) bc.onclick = function () { TD.Audio.se('click'); openCodeOut(id); };
+    if (bd) bd.onclick = function () {
+      TD.Audio.se('click');
+      U().modal('<h3 class="m-title">' + esc(rec.name) + 'を削除しますか？</h3><p class="m-text">友達の馬（ゲスト馬）を一覧から消します。友達の側のデータは消えません。もう一度馬コードを読み込めば戻せます。</p>' +
+        '<div class="m-actions"><button class="btn" data-close>やめる</button><button class="btn danger" id="hd-del2">削除する</button></div>');
+      document.getElementById('hd-del2').onclick = function () { removeGuest(id); U().closeModal(); U().toast('削除しました'); if (TD.App.refreshHorses) TD.App.refreshHorses(); };
+    };
   }
-  function hallHorses() { return S.hall.map(function (rec) { return TD.extraHorses[rec.id]; }).filter(Boolean); }
+  function hallHorses() { return S.hall.concat(S.guests).map(function (rec) { return TD.extraHorses[rec.id]; }).filter(Boolean); }
+
+  /* ---------------- 馬コード（友達と育てた馬を交換する） ----------------
+   * 殿堂馬のデータを文字列にして、LINEなどで送れるようにする。
+   * 末尾のチェック値で書き換え（能力の水増しなど）を見つけて弾く。 */
+  var CODE_HEAD = 'TDHORSE1:', CODE_SALT = 'turf-dice/horse-code/v1';
+  function fnv(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
+  function sign(body) { return (fnv(CODE_SALT + body) >>> 0).toString(36) + (fnv(body + CODE_SALT) >>> 0).toString(36); }
+  function b64e(str) { return btoa(unescape(encodeURIComponent(str))).replace(/=+$/, ''); }
+  function b64d(str) { return decodeURIComponent(escape(atob(str))); }
+  function rankOf(titles, wins) {
+    var g1 = titles.filter(function (t) { return t.grade === 'G1'; }).length;
+    return g1 >= 3 ? '伝説の名馬' : g1 >= 1 ? 'G1馬' : titles.length ? '重賞ウイナー' : wins >= 3 ? 'オープン馬' : wins ? '勝ち上がり馬' : '未勝利';
+  }
+  function horseCode(id) {
+    var r = S.hall.find(function (x) { return x.id === id; }); if (!r) return '';
+    var d = { n: r.name, l: r.look, s: r.style, a: r.ability, f: TD.normFav(r.favDist || []), sf: [(r.surface || {}).turf || 'B', (r.surface || {}).dirt || 'B'],
+      st: r.stamRank || 0, g: r.growth || 'normal', ru: r.runs, w: r.wins, p: r.prize || 0,
+      t: (r.titles || []).map(function (t) { return [t.grade, t.name, t.m == null ? -1 : t.m]; }),
+      ag: r.age || 0, mo: r.months || 0, pa: r.parent || '', k: r.id };
+    var body = b64e(JSON.stringify(d));
+    return CODE_HEAD + body + '.' + sign(body);
+  }
+  function isInt(v, lo, hi) { return typeof v === 'number' && Math.floor(v) === v && v >= lo && v <= hi; }
+  /* コード → 殿堂馬データ。ダメなら { error: '理由' } */
+  function parseCode(code) {
+    code = String(code || '').replace(/\s+/g, '');
+    var at = code.indexOf(CODE_HEAD); if (at < 0) return { error: '馬コードではないようです。「TDHORSE1:」から始まる文字を全部貼り付けてください。' };
+    code = code.slice(at + CODE_HEAD.length);
+    var dot = code.lastIndexOf('.'); if (dot < 0) return { error: 'コードが途中で切れているようです。最後までコピーしてください。' };
+    var body = code.slice(0, dot), sig = code.slice(dot + 1);
+    if (sign(body) !== sig) return { error: 'コードが壊れているか、書き換えられています。もう一度コピーしてもらってください。' };
+    var d; try { d = JSON.parse(b64d(body)); } catch (e) { return { error: 'コードを読み取れませんでした。' }; }
+    var C = CAREER, surf = ['A', 'B', 'C'];
+    var ok = d && typeof d.n === 'string' && d.n.trim().length >= 1 && d.n.length <= 10 &&
+      TD.HORSES.some(function (h) { return h.id === d.l; }) && TD.STYLE_LIST.indexOf(d.s) >= 0 &&
+      Array.isArray(d.a) && d.a.length === 4 && d.a.every(function (v) { return isInt(v, 0, C.abilityCap); }) &&
+      Array.isArray(d.f) && d.f.length >= 1 && d.f.length <= TD.DISTANCE_LIST.length && d.f.every(function (v) { return TD.DISTANCE_LIST.indexOf(v) >= 0; }) &&
+      Array.isArray(d.sf) && surf.indexOf(d.sf[0]) >= 0 && surf.indexOf(d.sf[1]) >= 0 &&
+      isInt(d.st, 0, C.staminaCap) && !!C.growth[d.g] &&
+      isInt(d.ru, 0, 9999) && isInt(d.w, 0, d.ru) && isInt(d.p, 0, 1e12) &&
+      Array.isArray(d.t) && d.t.length <= d.w && d.t.every(function (t) { return Array.isArray(t) && TD.GRADES[t[0]] && typeof t[1] === 'string' && t[1].length <= 30; }) &&
+      isInt(d.ag, 0, 99) && isInt(d.mo, 0, 9999);
+    if (!ok) return { error: 'この馬のデータはゲームの上限を超えているため読み込めません。' };
+    var titles = d.t.map(function (t) { return { grade: t[0], name: t[1], m: t[2] >= 0 ? t[2] : null }; });
+    return { rec: { id: 'G_' + sig.slice(0, 10), guest: true, name: d.n.trim(), look: d.l, style: d.s, ability: d.a.slice(), favDist: TD.normFav(d.f),
+      surface: { turf: d.sf[0], dirt: d.sf[1] }, stamRank: d.st, growth: d.g, runs: d.ru, wins: d.w, prize: d.p, titles: titles,
+      rank: rankOf(titles, d.w), age: d.ag, months: d.mo, parent: d.pa ? String(d.pa).slice(0, 10) : null, rival: null, src: d.k || '', date: new Date().toISOString() } };
+  }
+  function importCode(code) {
+    var r = parseCode(code); if (r.error) return r;
+    if (S.hall.some(function (h) { return h.id === r.rec.src; })) return { error: 'これはあなた自身が育てた馬です。すでに殿堂馬として使えます。' };
+    var old = S.guests.findIndex(function (g) { return g.id === r.rec.id; });
+    if (old >= 0) S.guests.splice(old, 1);
+    S.guests.unshift(r.rec); S.guests = S.guests.slice(0, 30);
+    save(S); syncHall();
+    return { rec: r.rec, updated: old >= 0 };
+  }
+  function removeGuest(id) {
+    S.guests = S.guests.filter(function (g) { return g.id !== id; }); save(S); syncHall();
+  }
+  /* 「馬コードを作る」画面 */
+  function openCodeOut(id) {
+    var code = horseCode(id), rec = S.hall.find(function (x) { return x.id === id; }); if (!code) return;
+    U().modal('<h3 class="m-title">' + esc(rec.name) + 'の馬コード</h3>' +
+      '<p class="m-text">このコードを友達に送ると、友達のスマホで「友達の馬を読み込む」から<b>ゲスト馬</b>として使えます。みんなで対戦や殿堂馬レースで一緒に走らせましょう。</p>' +
+      '<textarea class="bk-code" id="hc-out" readonly>' + esc(code) + '</textarea>' +
+      '<div class="m-actions"><button class="btn" data-close>閉じる</button><button class="btn" id="hc-share">LINEなどで送る</button><button class="btn btn-gold" id="hc-copy">コピー</button></div>');
+    var ta = document.getElementById('hc-out');
+    document.getElementById('hc-copy').onclick = function () {
+      var done = function () { U().toast('馬コードをコピーしました'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () { ta.select(); document.execCommand('copy'); done(); });
+      else { ta.select(); document.execCommand('copy'); done(); }
+    };
+    var sh = document.getElementById('hc-share');
+    if (!navigator.share) sh.remove();
+    else sh.onclick = function () { navigator.share({ text: 'TURF DICEの馬コード（' + rec.name + '）\n' + code }).catch(function () {}); };
+  }
+  /* 「友達の馬を読み込む」画面 */
+  function openCodeIn(after) {
+    U().modal('<h3 class="m-title">友達の馬を読み込む</h3>' +
+      '<p class="m-text">友達から届いた馬コード（TDHORSE1: から始まる文字）を貼り付けてください。読み込んだ馬は<b>ゲスト馬</b>として、シングルレース・みんなで対戦・殿堂馬レースに出せます。</p>' +
+      '<textarea class="bk-code" id="hc-in" placeholder="TDHORSE1:..."></textarea><p class="bk-msg" id="hc-msg"></p>' +
+      '<div class="m-actions"><button class="btn" data-close>やめる</button><button class="btn btn-gold" id="hc-load">読み込む</button></div>');
+    document.getElementById('hc-load').onclick = function () {
+      var r = importCode(document.getElementById('hc-in').value), msg = document.getElementById('hc-msg');
+      if (r.error) { msg.textContent = r.error; msg.className = 'bk-msg ng'; TD.Audio.se('gate'); return; }
+      TD.Audio.se('goal');
+      U().modal('<div class="ev-box good"><span class="lamp">GUEST</span><h3 class="m-title">' + esc(r.rec.name) + 'が来ました！</h3>' +
+        '<p class="m-text">' + esc(r.rec.rank) + '・' + r.rec.runs + '戦' + r.rec.wins + '勝。' + (r.updated ? '前に読み込んだデータを新しくしました。' : 'ゲスト馬として馬選びの画面に追加されました。') + '</p></div>' +
+        '<div class="m-actions"><button class="btn btn-gold" data-close>OK</button></div>');
+      if (after) after();
+    };
+  }
 
   /* ---------------- レース一覧 ---------------- */
   function racesThisMonth(a) { return racesForMonth(a, a.month); }
@@ -4310,6 +4429,7 @@ window.TD = window.TD || {};
   TD.Career = {
     hallHorses: hallHorses,
     hallDetail: hallDetail,
+    openCodeIn: openCodeIn, openCodeOut: openCodeOut, horseCode: horseCode, parseCode: parseCode, importCode: importCode, removeGuest: removeGuest,
     openCalendar: openCalendar,
     openHome: openHome, onRaceFinished: onRaceFinished, yen: yen, hallHTML: hallHTML,
     hasHall: function () { return S.hall.length > 0; },
@@ -4447,6 +4567,8 @@ window.TD = window.TD || {};
     courseId: 'granvert', distance: 1600, count: 8, grade: 'G3' };
 
   function open() {
+    TD.App.refreshHorses = open;
+    P.horses = P.horses.map(function (id) { return id && TD.getHorse(id) ? id : null; });
     var body =
       '<div class="party-intro"><b>1台のスマホで2〜4人対戦！</b><span>自分の番が来たらスマホを受け取って、カードを選んでサイコロを振るだけ。番の前には「準備OK」画面が出るので、ほかの人に手札は見えません。空いた枠はCPUが走ります。</span></div>' +
       '<section class="step"><h3><em>STEP 1</em>人数</h3><div class="chip-row">' +
@@ -4711,7 +4833,7 @@ window.TD = window.TD || {};
     $('[data-back]', el).addEventListener('click', function () { TD.Audio.se('click'); (opts.onBack || goTitle)(); });
     return el;
   }
-  function goTitle() { App.champ = null; show('title'); }
+  function goTitle() { App.champ = null; App.refreshHorses = null; show('title'); }
 
   /* ---------------- 競走馬カード ---------------- */
   function horseImgTag(h) {
@@ -4759,7 +4881,7 @@ window.TD = window.TD || {};
     var r = h.hall, titles = r.titles || [], g1 = titles.filter(function (t) { return t.grade === 'G1'; }).length;
     var rec = '育成 ' + r.runs + '戦' + r.wins + '勝' + (g1 ? '・G1 ' + g1 + '勝' : titles.length ? '・重賞 ' + titles.length + '勝' : '');
     return '<div class="hcard hall' + (opts.selected ? ' selected' : '') + (opts.compact ? ' compact' : '') + '" data-horse="' + h.id + '">' +
-      '<div class="hc-frame"><div class="hc-photo">' + horseImgTag(h) + '<span class="hc-no my">MY</span>' + styleBadge(h.style) +
+      '<div class="hc-frame"><div class="hc-photo">' + horseImgTag(h) + (h.isGuest ? '<span class="hc-no guest">友達</span>' : '<span class="hc-no my">MY</span>') + styleBadge(h.style) +
         '<span class="hc-title">' + esc(r.rank) + '</span><span class="fav-badge">★ 得意距離</span></div>' +
       '<div class="hc-name">' + esc(h.name) + '</div>' +
       '<div class="hc-fav">得意 ' + h.bestDist + '</div>' +
@@ -4775,12 +4897,20 @@ window.TD = window.TD || {};
   }, true);
 
   /* 殿堂入りしたマイホースの選択欄 */
+  var IMPORT_BTN = '<div class="import-row"><button class="btn small" data-importhorse>＋ 友達の馬を読み込む</button><small>友達の殿堂馬の「詳細」→「馬コードを作る」で出るコードを貼り付けます</small></div>';
   function myHorseGrid(selId, filter) {
     var list = TD.Career.hallHorses().filter(filter || function () { return true; });
-    if (!list.length) return '<p class="note my-note">マイホース育成で引退した馬は、ここから出走させられます。</p>';
-    return '<h4 class="my-head">マイホース（殿堂入り）<small>育成で鍛えた能力のまま出走します</small></h4><div class="horse-grid">' +
-      list.map(function (h) { return horseCard(h, { compact: true, selected: selId === h.id }); }).join('') + '</div>';
+    if (!list.length) return '<p class="note my-note">マイホース育成で引退した馬は、ここから出走させられます。</p>' + IMPORT_BTN;
+    return '<h4 class="my-head">マイホース・友達の馬<small>育成で鍛えた能力のまま出走します</small></h4><div class="horse-grid">' +
+      list.map(function (h) { return horseCard(h, { compact: true, selected: selId === h.id }); }).join('') + '</div>' + IMPORT_BTN;
   }
+  // 「友達の馬を読み込む」もどの画面の馬選びでも使えるように
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-importhorse]'); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    TD.Audio.se('click');
+    TD.Career.openCodeIn(function () { if (App.refreshHorses) App.refreshHorses(); });
+  }, true);
 
   /* ---------------- タイトル背景アニメ ---------------- */
   var TitleAnim = {
@@ -4891,7 +5021,11 @@ window.TD = window.TD || {};
     renderSetup();
   }
   function renderSetup() {
+    App.refreshHorses = renderSetup;
     var S = App.setup, mode = S.mode, body = '', step = 1;
+    if (S.horseId && !TD.getHorse(S.horseId)) S.horseId = null;
+    if (S.hall && TD.Career.hallHorses().length < 2) S.hall = false;
+    if (S.legend && !TD.Career.hallHorses().some(function (h) { return h.hasG1; })) S.legend = false;
     if (mode === 'champ') {
       body += '<section class="step"><h3><em>全5戦</em>大会スケジュール</h3><ol class="sched">' +
         TD.CHAMP_SCHEDULE.map(function (r) {
@@ -5899,7 +6033,8 @@ window.TD = window.TD || {};
       sec('ach', '実績', '<p>「初勝利」「ハナ差の勝負師」「逃げ切り」など全' + TD.Ach.LIST.length + '個。条件を満たすと画面上に表示され、成績記録で一覧を見られます。</p>') +
       sec('save', 'セーブ',
         '<p>成績・設定・育成（毎月）・チャンピオンシップ（1戦ごと）は自動で保存されます。</p>' +
-        '<p>育成は「セーブ／ロード」で3つのスロットに保存できます。別の端末に移すときは、オプションの「バックアップを書き出す／読み込む」を使ってください。</p>');
+        '<p>育成は「セーブ／ロード」で3つのスロットに保存できます。別の端末に移すときは、オプションの「バックアップを書き出す／読み込む」を使ってください。</p>' +
+        '<p><b>友達と馬を交換：</b>殿堂馬の「詳細」→「馬コードを作る」で出るコードを友達に送ると、友達は馬選び画面の「＋ 友達の馬を読み込む」から<b>ゲスト馬</b>として出走させられます。みんなで対戦や殿堂馬レースで、育てた馬どうしの勝負ができます。</p>');
     var el = page('遊び方', body, null, { onBack: from === 'race' ? function () { show('race'); } : null });
     if (el.querySelector('#ht-tut')) el.querySelector('#ht-tut').onclick = function () { TD.Audio.se('click'); TD.Tutorial.start(); };
     el.addEventListener('click', function (e) {
