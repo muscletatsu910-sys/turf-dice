@@ -964,7 +964,7 @@ html.compact .tac-box { padding: 4px 8px; }
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.3.3</div>
+    <div class="title-ver" id="title-ver">Ver. 1.3.4</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1026,7 +1026,7 @@ html.compact .tac-box { padding: 4px 8px; }
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.3.3';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.3.4';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -2922,6 +2922,55 @@ window.TD = window.TD || {};
     return '大差';
   };
 
+  /* ---------------- 走破タイム（本物の競馬に近い数字） ----------------
+   * 基準タイム（良馬場・オープンクラス）に、馬場・クラス・展開・勝ち馬の出来を反映。
+   * 2着以下は勝ち馬とのポイント差をタイム差に換算（1馬身 ≒ 0.17秒）。 */
+  TD.BASE_TIME = {
+    turf: { 1000: 56.3, 1200: 68.3, 1600: 93.8, 2000: 119.6, 2200: 132.4, 2400: 144.6, 3200: 196.5 },
+    dirt: { 1000: 58.6, 1200: 71.2, 1600: 96.4, 2000: 124.6, 2200: 137.8, 2400: 150.8, 3200: 204.0 }
+  };
+  var GOING_T = { turf: { good: 0, soft: 0.006, heavy: 0.015, bad: 0.028 }, dirt: { good: 0, soft: -0.004, heavy: -0.007, bad: -0.009 } };   // ダートは湿ると速くなる
+  var GRADE_T = { G1: -0.006, G2: -0.004, G3: -0.003, OP: 0, C3: 0.002, C2: 0.004, C1: 0.006, MAIDEN: 0.009 };
+  var PACE_T = { slow: 0.007, middle: 0, high: -0.003, veryhigh: -0.005 };
+  TD.LENGTH_SEC = 0.17;
+  TD.raceTimes = function (race) {
+    if (race._times) return race._times;
+    var surf = race.course.surface, base = (TD.BASE_TIME[surf] || TD.BASE_TIME.turf)[race.distance] || race.distance * 0.06;
+    var order = race.finalOrder(), win = order[0], turns = race.turns;
+    var f = (GOING_T[surf] || {})[race.going.id] || 0;
+    f += GRADE_T[race.grade] || 0;
+    f += PACE_T[race.pace.id] || 0;
+    f += Math.max(-0.012, Math.min(0.012, -(win.total / turns - 8.1) * 0.004));
+    f += randn() * 0.0025;
+    var tWin = base * (1 + f), times = {};
+    order.forEach(function (r) {
+      if (r.dnf) { times[r.no] = null; return; }
+      times[r.no] = tWin + Math.max(0, win.total - r.total) / turns * base * 0.007;
+    });
+    race._times = times;
+    return times;
+  };
+  TD.fmtTime = function (sec) {
+    if (sec == null) return '—';
+    var t = Math.round(sec * 10) / 10, m = Math.floor(t / 60), s = (t - m * 60).toFixed(1);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  };
+  // 前の馬とのタイム差 → 着差（本物の表記）
+  TD.timeMargin = function (d, photo) {
+    if (d <= 0.0001) return photo ? 'ハナ' : '同着';
+    var L = d / TD.LENGTH_SEC;
+    if (L < 0.1) return 'ハナ';
+    if (L < 0.2) return 'アタマ';
+    if (L < 0.35) return 'クビ';
+    if (L < 0.6) return '1/2馬身';
+    if (L < 0.85) return '3/4馬身';
+    if (L >= 10.5) return '大差';
+    var q = Math.max(1, Math.round(L * 4) / 4), w = Math.floor(q), fr = q - w;
+    if (L >= 2.5) { q = Math.round(L * 2) / 2; w = Math.floor(q); fr = q - w; }
+    if (L >= 5) return Math.round(L) + '馬身';
+    return w + (fr === 0.25 ? ' 1/4' : fr === 0.5 ? ' 1/2' : fr === 0.75 ? ' 3/4' : '') + '馬身';
+  };
+
   TD.Race = Race;
 })();
 
@@ -4214,7 +4263,7 @@ window.TD = window.TD || {};
   // 育成中（rank/field/prize）と殿堂馬（r/f/z）のどちらの形でも読めるようにそろえる
   function histRow(x) {
     return { m: x.m, name: x.name, grade: x.grade, rank: x.rank != null ? x.rank : x.r, field: x.field != null ? x.field : x.f,
-      prize: x.prize != null ? x.prize : x.z, c: x.c, d: x.d, go: x.go, pop: x.pop, odds: x.odds, dnf: x.dnf, win: x.win };
+      prize: x.prize != null ? x.prize : x.z, c: x.c, d: x.d, go: x.go, pop: x.pop, odds: x.odds, dnf: x.dnf, win: x.win, t: x.t };
   }
   function openHistory(name, list, back) {
     var hs = (list || []).map(histRow), n = hs.length;
@@ -4227,7 +4276,7 @@ window.TD = window.TD || {};
         '<td class="hs-n">' + TD.gradeBadge(h.grade) + ' ' + esc(h.name) + (h.rank > 1 && h.win ? '<small>勝ち馬 ' + esc(h.win) + '</small>' : '') + '</td>' +
         '<td class="hs-c">' + (c ? (c.surface === 'turf' ? '芝' : 'ダ') + h.d + '<small>' + c.short + (go ? '・' + go.name : '') + '</small>' : '—') + '</td>' +
         '<td class="hs-p">' + (h.pop ? h.pop + '番人気' + (h.odds ? '<small>' + TD.fmtOdds(h.odds) + '</small>' : '') : '—') + '</td>' +
-        '<td>' + rk + '<small>' + (h.field || '?') + '頭</small></td>' +
+        '<td>' + rk + '<small>' + (h.field || '?') + '頭' + (h.t ? '・' + TD.fmtTime(h.t) : '') + '</small></td>' +
         '<td class="hs-z">' + (h.prize ? yen(h.prize) : '—') + '</td></tr>';
     }).join('');
     U().modal('<h3 class="m-title">' + esc(name) + ' のレース履歴</h3>' +
@@ -4644,6 +4693,7 @@ window.TD = window.TD || {};
     var meR = race.runners.find(function (r) { return r.isPlayer; }) || {};
     a.history.push({ m: a.month, name: cfg.name, grade: cfg.grade, rank: me.rank, field: race.runners.length, prize: prize,
       c: cfg.courseId, d: cfg.distance, go: cfg.going, pop: meR.pop || 0, odds: meR.odds || 0, dnf: !!me.dnf,
+      t: (function () { try { return me.dnf ? null : Math.round(TD.raceTimes(race)[me.no] * 10) / 10; } catch (e) { return null; } })(),
       win: (race.finalOrder()[0] || {}).horse ? race.finalOrder()[0].horse.name : '' });
     if (a.history.length > 400) a.history = a.history.slice(-400);
     // CPUの馬の近走（人気の参考にする）
@@ -4830,7 +4880,7 @@ window.TD = window.TD || {};
     var rec = { id: 'H' + Date.now().toString(36), name: a.name, look: a.look, style: a.style, runs: a.runs, wins: a.wins, prize: a.prize, titles: a.titles, ability: pk.ability.slice(),
       favDist: a.favDist.slice(), surface: a.surface || { turf: 'B', dirt: 'B' }, stamRank: pk.stamRank, peakM: pk.m, lastAbility: a.ability.slice(), growth: a.growth || 'normal', rank: rank, date: new Date().toISOString(),
       months: a.month, age: Math.floor(a.month / 12) + 2, parent: a.parent || null, rival: a.rival || null,
-      history: (a.history || []).map(function (x) { return { m: x.m, name: x.name, grade: x.grade, r: x.rank, f: x.field, z: x.prize, c: x.c, d: x.d, go: x.go, pop: x.pop, odds: x.odds, dnf: x.dnf, win: x.win }; }) };
+      history: (a.history || []).map(function (x) { return { m: x.m, name: x.name, grade: x.grade, r: x.rank, f: x.field, z: x.prize, c: x.c, d: x.d, go: x.go, pop: x.pop, odds: x.odds, dnf: x.dnf, win: x.win, t: x.t }; }) };
     S.hall.unshift(rec); S.hall = S.hall.slice(0, 30);
     if (g1 >= 3) TD.Ach.unlock('legend');
     S.active = null; save(S); syncHorse(); syncHall();
@@ -6241,16 +6291,17 @@ window.TD = window.TD || {};
           ['#d4af37', '#fff3c4', '#1f9d48', '#c8102e', '#fff'][i % 5] + '"></i>';
       }
     }
+    var times = TD.raceTimes(race);
     var rows = order.map(function (r, i) {
       var cl = TD.clothColor(r.no), prev = order[i - 1];
-      var margin = r.dnf ? '競走中止' : i === 0 ? '—' : TD.marginLabel(prev.total - r.total, r.photoTie);
+      var margin = r.dnf ? '競走中止' : i === 0 ? '—' : TD.timeMargin(times[r.no] - times[prev.no], r.photoTie);
       var cards = r.cardHist.map(function (c) { return '<span title="' + c.turn + 'T">' + TD.CARDS[c.id].mark + '</span>'; }).join('') || '—';
       var cp = champ ? '<td class="cp">+' + TD.champPointsFor(r.rank) + '</td>' : '';
       return '<tr class="' + (r.isPlayer ? 'me' : '') + (r.rank === 1 ? ' win' : '') + '">' +
         '<td class="rk">' + (r.dnf ? '<span class="dnf">中止</span>' : r.rank) + '</td><td><span class="cloth" style="background:' + cl[0] + ';color:' + cl[1] + '">' + r.no + '</span></td>' +
         '<td class="nm">' + esc(r.horse.name) + (r.isPlayer ? ' <span class="you">' + esc(r.label || 'YOU') + '</span>' : '') + '</td>' +
         '<td class="pop p' + Math.min(r.pop || 9, 4) + '">' + (r.pop || '-') + (r.odds ? '<i class="odds">' + TD.fmtOdds(r.odds) + '</i>' : '') + '</td>' +
-        '<td class="num">' + TD.fmt(r.total) + '</td><td>' + margin + '</td><td class="num">' + (r.total === top ? '—' : '−' + TD.fmt(top - r.total)) + '</td>' +
+        '<td class="num tm">' + (r.dnf ? '—' : TD.fmtTime(times[r.no])) + '</td><td>' + margin + '</td><td class="num">' + TD.fmt(r.total) + '</td>' +
         '<td class="dh">' + r.diceHist.join(' ') + '</td><td class="ch">' + cards + '</td><td class="num">' + r.stamina + '</td>' + cp + '</tr>';
     }).join('');
     var winName = winners.map(function (w) { return w.horse.name; }).join('・');
@@ -6260,8 +6311,9 @@ window.TD = window.TD || {};
       '<header class="res-head"><div class="res-kicker">' + esc(race.name) + ' ・ ' + race.course.short + ' ' + race.distance + 'm</div>' +
       '<div class="res-board">' + ((!p || p.rank === 1) ? '<img class="res-trophy" src="' + TROPHY + '" alt="" onerror="this.remove()">' : '') +
       '<span class="lamp">確定</span>' + (race.photoFinish ? '<span class="lamp photo">写真判定</span>' : '') + '<h2>' + headline + '</h2>' +
-      '<p>' + (winners.length > 1 ? '1着同着：' : '1着：') + '<b>' + esc(winName) + '</b>（' + (winners.length === 1 && winners[0].pop ? winners[0].pop + '番人気・' : '') + TD.fmt(top) + 'pt）</p></div></header>' +
-      '<div class="res-table"><table><thead><tr><th>着</th><th>馬番</th><th>競走馬</th><th>人気</th><th>累計</th><th>着差</th><th>1着差</th><th>出目履歴</th><th>カード</th><th>残りST</th>' +
+      '<p>' + (winners.length > 1 ? '1着同着：' : '1着：') + '<b>' + esc(winName) + '</b>（' + (winners.length === 1 && winners[0].pop ? winners[0].pop + '番人気・' : '') + TD.fmt(top) + 'pt）' +
+      '　勝ちタイム <b class="wtime">' + TD.fmtTime(times[order[0].no]) + '</b>（' + race.going.name + '）</p></div></header>' +
+      '<div class="res-table"><table><thead><tr><th>着</th><th>馬番</th><th>競走馬</th><th>人気</th><th>タイム</th><th>着差</th><th>累計pt</th><th>出目履歴</th><th>カード</th><th>残りST</th>' +
       (champ ? '<th>大会pt</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<footer class="res-foot">' +
       (champ ? '<button class="btn btn-gold big" id="res-champ">大会順位へ ›</button>'
