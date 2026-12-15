@@ -908,6 +908,22 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
 .tac-row .chip i { display: block; font-style: normal; font-size: 9.5px; font-weight: 800; margin-top: 1px; }
 .tac-row .chip.fit-good i { color: #7dffa8; }
 .tac-row .chip.fit-bad i { color: #ff8a80; }
+/* 出走表：上の説明が多いとき（育成のライバル出走・充実期など）でも、表に最低限の高さを確保して画面全体をスクロール */
+.ent-wrap { overflow-y: auto; }
+.ent-table { flex: 1 0 auto; min-height: 150px; max-height: none; }
+html:not(.short) .ent-table { flex-basis: 0; }
+.ent-foot { position: sticky; bottom: 0; z-index: 3; padding: 6px 0 6px; background: linear-gradient(180deg, rgba(2, 6, 4, 0), rgba(2, 6, 4, .9) 35%); }
+html.compact .ent-head .pace-box { margin-top: 3px; padding: 2px 10px; }
+html.compact .ent-head .pace-name { font-size: 14px; }
+html.compact .ent-head .pace-desc { font-size: 11px; }
+html.compact .ent-info { font-size: 12px; }
+/* 小さい画面では馬場・補正の説明文を省いて、2つを横に並べる */
+html.compact .ent-head .pace-box.going .pace-desc, html.compact .ent-head .pace-box.handi .pace-desc { display: none; }
+html.compact .ent-head .pace-box.going, html.compact .ent-head .pace-box.handi { margin-left: 3px; margin-right: 3px; }
+html.compact .ent-head h2 { font-size: 20px; }
+html.compact .ent-head .champ-info, html.compact .ent-head .ent-champ { margin-bottom: 2px; }
+html.compact .ent-table { min-height: 128px; margin: 5px auto; }
+html.compact .tac-box { padding: 4px 8px; }
 
 </style>
 </head>
@@ -948,7 +964,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.3.1</div>
+    <div class="title-ver" id="title-ver">Ver. 1.3.2</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1010,7 +1026,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.3.1';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.3.2';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -5676,7 +5692,7 @@ window.TD = window.TD || {};
     if (cfg.mode === 'career') {
       var me = cfg.entries.find(function (e) { return e.isPlayer; });
       if (!me || !me.handi) return '';
-      return '<div class="pace-box handi"><span class="pace-name">' + (me.handi < 0 ? '成長型・年齢の補正' : '充実期の補正') + '</span><span class="pace-desc">成長型と年齢により、走行ポイントが毎ターン' + (me.handi > 0 ? '+' : '') + TD.fmt(me.handi) + '</span></div>';
+      return '<div class="pace-box handi"><span class="pace-name">' + (me.handi < 0 ? '成長型・年齢の補正 ' : '充実期の補正 +') + TD.fmt(me.handi) + '</span><span class="pace-desc">成長型と年齢により、走行ポイントが毎ターン' + (me.handi > 0 ? '+' : '') + TD.fmt(me.handi) + '</span></div>';
     }
     if (hs.length) return '<div class="pace-box handi"><span class="pace-name">マイホースのハンデ</span><span class="pace-desc">' + hs.map(function (e) { return esc((e.horse || TD.getHorse(e.horseId)).name) + ' 毎ターン' + TD.fmt(e.handi); }).join('／') + '（みんなで対戦の公平のため）</span></div>';
     return '';
