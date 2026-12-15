@@ -944,7 +944,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.2.1</div>
+    <div class="title-ver" id="title-ver">Ver. 1.2.2</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1006,7 +1006,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.2.1';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.2.2';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -3638,6 +3638,8 @@ window.TD = window.TD || {};
     surfaces: [{ id: 'turf', label: '芝向き', v: { turf: 'A', dirt: 'C' } }, { id: 'dirt', label: 'ダート向き', v: { turf: 'C', dirt: 'A' } }, { id: 'both', label: '万能', v: { turf: 'B', dirt: 'B' } }],
     /* 毎月の出来事（行動のあとに起きる） */
     events: { inspire: 0.08, treat: 0.06, injury: 0.3, injuryFatigue: 65, camp: 0.5 },
+    /* 調子：休養で上がる確率（好調まで）／月末に普通へ戻る確率（[絶不調,不調,-,好調,絶好調]） */
+    cond: { rest: 0.6, drift: [0.4, 0.25, 0, 0.2, 0.45] },
     /* 成長型（育成開始時にランダム。半年で判明）
      *  exp : 年ごとのトレーニング経験の倍率（1年目, 2年目, …）。表の最後の年がピーク
      *  race: 年ごとのレースでの毎ターン補正
@@ -4213,8 +4215,20 @@ window.TD = window.TD || {};
     if (!p || cur > sumAb(p.ability) || (cur === sumAb(p.ability) && st > p.stamRank)) a.peak = { ability: a.ability.slice(), stamRank: st, m: a.month };
     return a.peak;
   }
+  /* 調子は放っておくと少しずつ「普通」に戻る（その月に上がった・下がったときは戻らない） */
+  function condDrift(a) {
+    var c = a.condition, D = CAREER.cond.drift;
+    if (a.condStart == null || c === a.condStart) {
+      if (c === 4 && rand(D[4])) a.condition = 3;
+      else if (c === 3 && rand(D[3])) a.condition = 2;
+      else if (c === 1 && rand(D[1])) a.condition = 2;
+      else if (c === 0 && rand(D[0])) a.condition = 1;
+    }
+    a.condStart = a.condition;
+  }
   function endMonth(a, opts) {
     notePeak(a);
+    condDrift(a);
     if (a.fatigue >= 80 && rand(0.6)) { a.condition = clampCond(a.condition - 1); log(a, '疲れがたまって調子が落ちた…'); }
     if (a.injured > 0) a.injured--;
     rollEvent(a, opts || {});
@@ -4418,7 +4432,7 @@ window.TD = window.TD || {};
         if (gain) { var gv = gain * gm; gain = Math.floor(gv) + (Math.random() < gv - Math.floor(gv) ? 1 : 0); if (raw && !gain) gain = 1; }
         var msgs = gain ? addExp(a, idx, gain) : [];
         a.fatigue = Math.min(100, a.fatigue + CAREER.fatigueTrain + (gain ? 0 : 6));
-        if (!gain && rand(0.5)) { a.condition = clampCond(a.condition - 1); msgs.push('調子が少し落ちた'); }
+        if (!gain && rand(0.35)) { a.condition = clampCond(a.condition - 1); msgs.push('調子が少し落ちた'); }
         if (gain === 3 && rand(0.35)) { a.condition = clampCond(a.condition + 1); msgs.push('手応え十分、調子が上がった！'); }
         log(a, t.name + '：' + label + (gain ? '（経験+' + gain + '）' : '') + (msgs.length ? ' ' + msgs.join(' ') : ''));
         TD.Audio.se(gain >= 2 ? 'goal' : 'click');
@@ -4437,7 +4451,8 @@ window.TD = window.TD || {};
     var a = S.active;
     var before = a.condition;
     a.fatigue = Math.max(0, a.fatigue - CAREER.fatigueRest);
-    if (rand(0.7)) a.condition = clampCond(a.condition + 1);
+    // 休養で上がるのは「好調」まで（絶好調は勝利・にんじん・大成功のときだけ）
+    if (a.condition < 3 && rand(CAREER.cond.rest)) a.condition = clampCond(a.condition + 1);
     log(a, '休養：疲労が回復した' + (a.condition > before ? '。調子が上がった！' : '。'));
     endMonth(a, { rested: true });
     U().toast('休養しました（疲労 −' + CAREER.fatigueRest + '）');
@@ -6321,7 +6336,7 @@ window.TD = window.TD || {};
         '<li><b>休養</b>：疲労が回復し、調子が上がりやすい</li>' +
         '<li><b>レース</b>：未勝利戦から始めて、勝つと上のレースに出られる。重賞は賞金や勝ち星の条件あり</li>' +
         '<li>何年でも続けられる。「引退させる」を押すと、成績に応じた称号で殿堂入り。衰え始めたら引退どきかも</li></ol>' +
-        '<p class="note">疲労が70を超えるとトレーニングが失敗しやすく、調子も落ちやすくなります。調子が良いとトレーニングが成功しやすく、レースでも最後に伸びます。</p>' +
+        '<p class="note">疲労が70を超えるとトレーニングが失敗しやすく、調子も落ちやすくなります。調子が良いとトレーニングが成功しやすく、レースでも最後に伸びます。<b>調子は放っておくと少しずつ「普通」に戻ります。</b>休養で上がるのは「好調」まで。<b>絶好調</b>になれるのは、レースに勝ったとき・にんじんイベント・トレーニング大成功のときだけです。</p>' +
         '<p><b>イベント</b>：月末にときどき起こります（ひらめき＝経験値、差し入れ＝調子アップ、夏合宿＝まとめて経験値）。疲労が65以上だと<b>ケガ</b>をすることがあり、治るまでトレーニングとレースができません。</p>' +
         '<p><b>毎月のレース</b>：1か月に3〜4レースから選べます。勝つたびにクラスが上がります（<b>未勝利 → 1勝クラス → 2勝クラス → 3勝クラス → オープン</b>）。勝ち上がった馬は、ひとつ上のオープン特別にも格上挑戦できます。重賞を勝つか4勝するとオープン馬になります。重賞は毎年同じ月にあります。</p>' +
         '<p><b>レース履歴</b>：育成画面の「📋 レース履歴」で、出たレースの時期・コース・馬場・人気（予想オッズ）・着順・賞金を見られます。殿堂入りした馬も「詳細」→「レース履歴」で見返せます。</p>' +
