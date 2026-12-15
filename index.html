@@ -944,7 +944,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.2.2</div>
+    <div class="title-ver" id="title-ver">Ver. 1.2.5</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1006,7 +1006,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.2.2';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.2.5';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -2396,14 +2396,30 @@ window.TD = window.TD || {};
   TD.PACES.forEach(function (p) { p.style = p.styles.join('・'); });
   TD.paceFavors = function (pace, style) { return pace.styles.indexOf(style) >= 0; };
 
-  /* 脚質ごとの特性（大逃げ・捲り・直線一気だけが持つ）
+  /* 脚質ごとの特性（9脚質すべてが持つ。勝率がそろうようシミュレーションで調整）
    * section の区間で走行ポイント +pts、そのターンのスタミナ追加消費 drain */
   TD.STYLE_TRAITS = {
-    '大逃げ': { section: 0, pts: 1, drain: 10, desc: '序盤は毎ターン+1。ただしスタミナを余分に10消費（後半バテやすい）' },
-    '捲り': { section: 2, pts: 1, drain: 8, desc: '勝負所で毎ターン+1。ただしスタミナを余分に8消費' },
-    '直線一気': { section: 3, pts: 1, drain: 0, early: -1, desc: '最終直線で毎ターン+1。そのかわり序盤は毎ターン−1' },
-    '番手': { section: null, pts: 0, drain: 0, chase: { secs: [0, 1], gap: 3, pts: 0.5 }, desc: '序盤・中盤、2〜3番手で先頭との差が3pt以内なら毎ターン+0.5（前をマークして運ぶ）' },
-    '自在': { section: null, pts: 0, drain: 0, late: { turns: 2, pts: 0.5 }, desc: '展開を問わず、最後の2ターン毎ターン+0.5（どんな流れにも対応）' }
+    '大逃げ': { section: 0, pts: 2.5, drain: 20, mid: { section: 1, pts: 1.5, drain: 12 }, hold: { stamina: 25, pts: 1 },
+      desc: '序盤は毎ターン+2.5、中盤も+1.5で後続を大きく引き離す。そのかわりスタミナを序盤は余分に20、中盤は12消費。最後の直線を先頭で迎え、スタミナが25以上残っていれば粘り込みで毎ターン+1（バテると一気に沈む）' },
+    '逃げ': { section: 0, pts: 0.75, drain: 4, hold: { stamina: 30, pts: 0.5 },
+      desc: '序盤は毎ターン+0.75でハナを切る（スタミナを余分に4消費）。最後の直線を先頭で迎え、スタミナが30以上あれば粘って毎ターン+0.5' },
+    '番手': { section: null, pts: 0, drain: 0, chase: { secs: [0, 1], gap: 3, pts: 0.75 },
+      desc: '序盤・中盤、2〜3番手で先頭との差が3pt以内なら毎ターン+0.75（前をマークして運ぶ）' },
+    '先行': { section: null, pts: 0, drain: 0, parts: [{ section: 2, pts: 0.5, pos: [2, 5] }],
+      desc: '勝負所で2〜5番手の好位にいれば毎ターン+0.5（好位から抜け出す）' },
+    '自在': { section: null, pts: 0, drain: 0, late: { turns: 2, pts: 0.75 },
+      desc: '展開を問わず、最後の2ターン毎ターン+0.75（どんな流れにも対応）' },
+    '捲り': { section: null, pts: 0, drain: 0,
+      parts: [{ section: 0, pts: -0.5 }, { section: 1, pts: -0.5 }, { section: 2, pts: 2, drain: 9 }, { section: 3, pts: 0.75, minSt: 15 }],
+      desc: '序盤・中盤は毎ターン−0.5で後方にじっと構える。勝負所で大外から一気に捲って毎ターン+2（スタミナを余分に9消費）。直線でもスタミナが15以上あればそのまま突き抜けて毎ターン+0.75' },
+    '差し': { section: null, pts: 0, drain: 0, parts: [{ section: 0, pts: -0.5 }, { section: 3, pts: 1 }],
+      desc: '序盤は毎ターン−0.5で中団に控え、最後の直線で毎ターン+1の末脚' },
+    '追込': { section: null, pts: 0, drain: 0,
+      parts: [{ section: 0, pts: -0.75, drain: -1 }, { section: 1, pts: -0.5, drain: -1 }, { section: 2, pts: 0.75 }, { section: 3, pts: 0.75 }],
+      desc: '序盤−0.75・中盤−0.5で後方待機（スタミナ消費−1）。勝負所から直線まで毎ターン+0.75のロングスパート' },
+    '直線一気': { section: null, pts: 0, drain: 0,
+      parts: [{ section: 0, pts: -1, drain: -2 }, { section: 1, pts: -1, drain: -2 }, { section: 3, pts: 2 }],
+      desc: '序盤・中盤は毎ターン−1で最後方に控え、スタミナをためる（消費−2）。最後の直線だけで毎ターン+2の鬼脚を使い、まとめて差し切る' }
   };
 
   /* 作戦（プレイヤーが出走前に選ぶ）：選ぶと脚質の特性の代わりにこちらが使われる */
@@ -2764,8 +2780,18 @@ window.TD = window.TD || {};
       var fav = self.isFavorite(r.horse);
       var before = r.stamina;
       var trait = TD.traitOf(r), inTrait = trait && ctx.secs.indexOf(trait.section) >= 0;
+      var inMid = trait && trait.mid && ctx.secs.indexOf(trait.mid.section) >= 0;
+      // 区間ごとの細かい特性（捲り・直線一気など）：[{ section, pts, drain, minSt }]
+      var partPts = 0, partDrain = 0, partOn = false;
+      if (trait && trait.parts) trait.parts.forEach(function (q) {
+        if (ctx.secs.indexOf(q.section) < 0) return;
+        if (q.pos) { var pi2 = pre.indexOf(r); if (t === 0 || pi2 < q.pos[0] - 1 || pi2 > q.pos[1] - 1) return; }   // 何番手にいるときだけ
+        partDrain += q.drain || 0;
+        if (q.minSt && r.stamina < q.minSt) return;
+        partPts += q.pts || 0; if ((q.pts || 0) > 0) partOn = true;
+      });
       var saveDrain = trait && trait.save && (ctx.secs.indexOf(0) >= 0 || ctx.secs.indexOf(1) >= 0) ? trait.save : 0;
-      var drain = TD.STAMINA_DRAIN - (fav ? TD.FAV_DIST.drainCut : 0) - (r.horse.drainCut || 0) + self.going.drain + (inTrait ? trait.drain : 0) - saveDrain + (r.goTurn != null && t >= r.goTurn ? TD.GO.drain : 0);
+      var drain = TD.STAMINA_DRAIN - (fav ? TD.FAV_DIST.drainCut : 0) - (r.horse.drainCut || 0) + self.going.drain + (inTrait ? trait.drain : 0) + (inMid ? trait.mid.drain : 0) + partDrain - saveDrain + (r.goTurn != null && t >= r.goTurn ? TD.GO.drain : 0);
       var cardPts = card ? card.pts : 0, markHit = false;
       if (card && card.special === 'mark') {
         var tgt = ahead[r.no];
@@ -2788,6 +2814,11 @@ window.TD = window.TD || {};
         if ((pos === 1 || pos === 2) && pre[0].total - r.total <= trait.chase.gap) stylePts += trait.chase.pts;
       }
       if (trait && trait.late && t >= self.turns - trait.late.turns) stylePts += trait.late.pts;
+      if (inMid) stylePts += trait.mid.pts;
+      stylePts += partPts;
+      // 大逃げの粘り込み：最後の直線を先頭で迎え、スタミナが残っていればもうひと伸び
+      var holdNow = false;
+      if (trait && trait.hold && ctx.secs.indexOf(3) >= 0 && pre[0] === r && r.stamina >= trait.hold.stamina) { stylePts += trait.hold.pts; holdNow = true; }
       var popPts = last ? (TD.POP_BONUS[r.pop] || 0) : 0;
       var goPts = r.goTurn != null && t >= r.goTurn ? TD.GO.pts : 0;
       var goStart = !!r.goStartNow; r.goStartNow = false;
@@ -2808,7 +2839,7 @@ window.TD = window.TD || {};
       r.lastCard = card ? card.id : null;
       r.diceHist.push(dice);
       if (card) r.cardHist.push({ turn: t + 1, id: card.id });
-      return { no: r.no, card: card ? card.id : null, dice: dice, ability: ability, cardPts: cardPts, mark: markHit,
+      return { no: r.no, hold: holdNow, burst: partOn, card: card ? card.id : null, dice: dice, ability: ability, cardPts: cardPts, mark: markHit,
         fatigue: fatigue, fav: favPts, pace: pacePts, cond: condPts - surfPts - powerPts - popPts, surf: surfPts, power: powerPts, popb: popPts, handi: r.handi, go: goPts, goStart: goStart, style: stylePts,
         raw: raw, blocked: 0, staminaBefore: before, staminaAfter: r.stamina, slow: slowNow, dnfNow: dnfNow, dnf: wasDnf };
     });
@@ -3048,8 +3079,11 @@ window.TD = window.TD || {};
     going_heavy: ['雨で馬場は重くなっています！パワーのある馬に注目です。', '重馬場でのレース、各馬の脚元が気になります。'],
     going_bad: ['激しい雨、馬場は不良！これは消耗戦になるぞ！', '泥んこ馬場の大消耗戦！最後まで脚が残るのはどの馬か！'],
     style_big: ['{a}が大逃げ！後続を大きく引き離していく！', '{a}、ぐんぐん飛ばす！大逃げの形！'],
-    style_makuri: ['{a}が外から捲っていく！一気に先頭集団へ！', '{a}、勝負所でロングスパート、捲りが決まるか！'],
-    style_kick: ['{a}の直線一気！とんでもない末脚だ！', '大外から{a}が一気に飛んでくる！'],
+    big_gap: ['{a}、後続を{n}ポイント突き放す大逃げ！この差は届くのか！？', '{a}が大きなリード！{n}ポイント差、これはセーフティリードか！'],
+    big_hold: ['{a}、まだ粘る！逃げ脚は衰えない！', '{a}、先頭のまま直線へ！このまま押し切るか！？'],
+    big_fade: ['ああっと{a}の脚が止まった！大逃げもここまでか！', '{a}、さすがに一杯になった！後続が一気に襲いかかる！'],
+    style_makuri: ['{a}が大外から一気に捲っていく！', '{a}、3コーナーから進出開始！飛ぶように上がっていく！', '{a}が外を回って捲り上げる！まるで翼が生えたようだ！'],
+    style_kick: ['{a}、大外から一気！ものすごい末脚だ！', '最後方から{a}！全部まとめて差し切るか！', '{a}の鬼脚炸裂！ごぼう抜きだ！'],
     pace_push: ['展開は{s}向き！{a}の手応えがいい！', '{s}有利の流れ、{a}が虎視眈々と狙っている！'],
     photo_wait: ['ゴール前は大接戦！これは写真判定です！', 'ほとんど並んでゴール！写真判定に持ち込まれました！', '際どい！際どい！判定を待ちます！'],
     photo_nose: ['写真判定の結果、{a}がハナ差で先着しています！', '判定は{a}！わずかハナ差、{b}を退けました！'],
@@ -3137,6 +3171,17 @@ window.TD = window.TD || {};
         lines.push(gap >= 5 ? pick('lead_gap', { a: nm(leaders[0]), n: TD.fmt(gap) }) : pick('lead_keep', { a: nm(leaders[0]) }));
       }
 
+      // 大逃げの見せ場：大差のリード／粘り込み／失速
+      var big = race.runners.filter(function (r) { return r.horse.style === '大逃げ' && !r.dnf; });
+      big.forEach(function (r) {
+        if (lines.length >= 3) return;
+        var res = tr.results.find(function (x) { return x.no === r.no; }) || {};
+        var gap2 = r.rank === 1 && order[1] ? r.total - order[1].total : 0;
+        if (tr.section <= 1 && gap2 >= 6 && Math.random() < 0.6) lines.push(pick('big_gap', { a: nm(r), n: TD.fmt(gap2) }));
+        else if (tr.section === 3 && res.hold && Math.random() < 0.7) lines.push(pick('big_hold', { a: nm(r) }));
+        else if (tr.section >= 2 && tr.prevRank[r.no] <= 2 && r.rank >= 4) lines.push(pick('big_fade', { a: nm(r) }));
+      });
+
       // 目立つカード（プレイヤー優先）
       var cardRes = tr.results.filter(function (x) { return x.card && x.card !== 'pace' && x.card !== 'position'; });
       cardRes.sort(function (a, b) { return (byNo[b.no].isPlayer ? 10 : 0) + b.cardPts - ((byNo[a.no].isPlayer ? 10 : 0) + a.cardPts); });
@@ -3146,9 +3191,9 @@ window.TD = window.TD || {};
       if (lines.length < 3) {
         var sp = race.runners.filter(function (r) {
           var st = r.horse.style, up = tr.prevRank[r.no] - r.rank;
-          return (st === '大逃げ' && tr.section === 0 && r.rank === 1) || (st === '捲り' && tr.section === 2 && up >= 2) || (st === '直線一気' && tr.section === 3 && up >= 2);
+          return (st === '大逃げ' && tr.section === 0 && r.rank === 1) || (st === '捲り' && tr.section === 2 && up >= 1) || (st === '直線一気' && tr.section === 3 && up >= 1);
         })[0];
-        if (sp && Math.random() < 0.7) lines.push(pick({ '大逃げ': 'style_big', '捲り': 'style_makuri', '直線一気': 'style_kick' }[sp.horse.style], { a: nm(sp) }));
+        if (sp && Math.random() < 0.85) lines.push(pick({ '大逃げ': 'style_big', '捲り': 'style_makuri', '直線一気': 'style_kick' }[sp.horse.style], { a: nm(sp) }));
       }
       // 大きく順位を上げた馬
       var risers = race.runners.map(function (r) { return { r: r, d: tr.prevRank[r.no] - r.rank }; })
