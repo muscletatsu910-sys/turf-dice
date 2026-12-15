@@ -905,6 +905,10 @@ html.compact td.pop .odds { font-size: 9px; }
 .hs-rk { font-size: 14px; } .hs-rk.r1 { color: #ffd54a; } .hs-rk.r2 { color: #e6e6f0; } .hs-rk.r3 { color: #e3a46b; } .hs-rk.dnf { color: #ff8a80; }
 html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { display: none; }
 
+.tac-row .chip i { display: block; font-style: normal; font-size: 9.5px; font-weight: 800; margin-top: 1px; }
+.tac-row .chip.fit-good i { color: #7dffa8; }
+.tac-row .chip.fit-bad i { color: #ff8a80; }
+
 </style>
 </head>
 <body>
@@ -944,7 +948,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.2.5</div>
+    <div class="title-ver" id="title-ver">Ver. 1.2.7</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1006,7 +1010,7 @@ html.narrow .hs-table td.hs-c small, html.narrow .hs-table td.hs-n small { displ
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.2.5';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.2.7';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -2425,8 +2429,16 @@ window.TD = window.TD || {};
   /* 作戦（プレイヤーが出走前に選ぶ）：選ぶと脚質の特性の代わりにこちらが使われる */
   TD.TACTICS = {
     normal: { id: 'normal', name: '脚質どおり', short: 'おまかせ', desc: 'いつもどおりの位置で運ぶ' },
-    front:  { id: 'front', name: 'ハナを奪う', short: '大逃げ策', section: 0, pts: 1, drain: 10, desc: '序盤は毎ターン+1。ただしスタミナを余分に10消費' },
-    back:   { id: 'back', name: '最後方で待機', short: '待機策', section: 3, pts: 1, drain: 0, early: -1, save: 0, desc: '序盤は毎ターン−1。そのかわり最終直線は毎ターン+1' }
+    front:  { id: 'front', name: 'ハナを奪う', short: '先手策', parts: [
+      { section: 0, pts: 0.75, drain: 4, pace: ['slow'] }, { section: 0, pts: 0.75, drain: 9, pace: ['middle'] },
+      { section: 0, pts: 0.5, drain: 14, pace: ['high', 'veryhigh'] }],
+      good: ['slow'], bad: ['high', 'veryhigh'],
+      desc: '脚質の特性に上乗せで、序盤に前へ。<b>スローペース</b>なら楽に逃げられて毎ターン+0.75（スタミナ+4）で有利。平均ペースは+0.75（スタミナ+9）。<b>ハイペース以上</b>だと競り合いになり+0.5（スタミナ+14）で不利' },
+    back:   { id: 'back', name: '最後方で待機', short: '待機策', parts: [
+      { section: 0, pts: -1, drain: -3 },
+      { section: 3, pts: 0.25, pace: ['slow'] }, { section: 3, pts: 0.6, pace: ['middle'] }, { section: 3, pts: 1.1, pace: ['high', 'veryhigh'] }],
+      good: ['high', 'veryhigh'], bad: ['slow'],
+      desc: '脚質の特性に上乗せで、序盤は毎ターン−1（スタミナ消費−3）。最後の直線で、<b>ハイペース以上</b>なら前がバテて+1.1と有利。平均ペースは+0.6。<b>スローペース</b>だと前が止まらず+0.25しか伸びない' }
   };
   TD.TACTIC_LIST = ['normal', 'front', 'back'];
   /* アクシデント：スタートの出遅れ・レース中の故障（競走中止） */
@@ -2439,10 +2451,9 @@ window.TD = window.TD || {};
   };
   /* 仕掛け（レース中に1回だけ、好きなターンから）：そのターンからゴールまで毎ターン +pts、スタミナ追加消費 drain */
   TD.GO = { pts: 1, drain: 12 };
-  TD.traitOf = function (r) {
-    if (r.tactic && r.tactic !== 'normal' && TD.TACTICS[r.tactic]) return TD.TACTICS[r.tactic];
-    return TD.STYLE_TRAITS[r.horse.style];
-  };
+  // 脚質の特性はいつも使う。作戦は「上乗せ」（tacticOf）で、脚質の特性を消さない
+  TD.traitOf = function (r) { return TD.STYLE_TRAITS[r.horse.style]; };
+  TD.tacticOf = function (r) { return r.tactic && r.tactic !== 'normal' ? TD.TACTICS[r.tactic] || null : null; };
 
   /* 芝・ダート適性：最終ターンに加算 */
   TD.SURFACE_PTS = { A: 1, B: 0, C: -1 };
@@ -2783,8 +2794,10 @@ window.TD = window.TD || {};
       var inMid = trait && trait.mid && ctx.secs.indexOf(trait.mid.section) >= 0;
       // 区間ごとの細かい特性（捲り・直線一気など）：[{ section, pts, drain, minSt }]
       var partPts = 0, partDrain = 0, partOn = false;
-      if (trait && trait.parts) trait.parts.forEach(function (q) {
+      var tac = TD.tacticOf(r), allParts = ((trait && trait.parts) || []).concat((tac && tac.parts) || []);
+      allParts.forEach(function (q) {
         if (ctx.secs.indexOf(q.section) < 0) return;
+        if (q.pace && q.pace.indexOf(self.pace.id) < 0) return;   // その展開のときだけ
         if (q.pos) { var pi2 = pre.indexOf(r); if (t === 0 || pi2 < q.pos[0] - 1 || pi2 > q.pos[1] - 1) return; }   // 何番手にいるときだけ
         partDrain += q.drain || 0;
         if (q.minSt && r.stamina < q.minSt) return;
@@ -5593,7 +5606,7 @@ window.TD = window.TD || {};
         TD.Audio.se('card');
         var e = cfg.entries.find(function (x) { return x.no === +b.dataset.no; }); e.tactic = b.dataset.tac;
         $$('#screen-entries [data-no="' + b.dataset.no + '"][data-tac]').forEach(function (x) { x.classList.toggle('selected', x === b); });
-        var d = $('#tac-desc-' + b.dataset.no); if (d) d.textContent = TD.TACTICS[e.tactic].desc;
+        var d = $('#tac-desc-' + b.dataset.no); if (d) d.innerHTML = TD.TACTICS[e.tactic].desc;
       };
     });
     $('#ent-go').onclick = function () {
@@ -5625,8 +5638,9 @@ window.TD = window.TD || {};
       var h = e.horse || TD.getHorse(e.horseId), cur = e.tactic || 'normal';
       return '<div class="tac-row"><span class="tac-label">作戦' + (mine.length > 1 ? '（' + esc(e.label || '') + '）' : '') + '</span>' +
         TD.TACTIC_LIST.map(function (k) {
-          var T = TD.TACTICS[k];
-          return '<button class="chip small' + (cur === k ? ' selected' : '') + '" data-no="' + e.no + '" data-tac="' + k + '"><b>' + (k === 'normal' ? '脚質どおり（' + h.style + '）' : T.name) + '</b></button>';
+          var T = TD.TACTICS[k], fit = T.good && T.good.indexOf(cfg.pace) >= 0 ? ' fit-good' : T.bad && T.bad.indexOf(cfg.pace) >= 0 ? ' fit-bad' : '';
+          var mark = fit === ' fit-good' ? '<i>◎向き</i>' : fit === ' fit-bad' ? '<i>×不向き</i>' : '';
+          return '<button class="chip small' + fit + (cur === k ? ' selected' : '') + '" data-no="' + e.no + '" data-tac="' + k + '"><b>' + (k === 'normal' ? '脚質どおり（' + h.style + '）' : T.name) + '</b>' + mark + '</button>';
         }).join('') + '<span class="tac-desc" id="tac-desc-' + e.no + '">' + TD.TACTICS[cur].desc + '</span></div>';
     }).join('') + '</div>';
   }
@@ -6122,7 +6136,7 @@ window.TD = window.TD || {};
       '<p><b>脚質の特性</b>：' + Object.keys(TD.STYLE_TRAITS).map(function (k) { return k + '＝' + TD.STYLE_TRAITS[k].desc; }).join('／') + '</p>' +
       '<p><b>アクシデント</b>：スタートで約' + Math.round(TD.MISHAP.slow * 100) + '%の馬が出遅れ（1ターン目−' + TD.MISHAP.slowPts + '）。ごくまれに故障で競走中止（スタミナ0や道悪で起きやすい）。オプションで「なし」にできます。</p>' +
       '<p><b>仕掛け</b>：レース中に1回だけ「⚡仕掛け」を押せます。押したターンからゴールまで毎ターン+' + TD.GO.pts + '、そのかわりスタミナ消費も毎ターン+' + TD.GO.drain + '。早すぎるとバテ、遅すぎると届きません。</p>' +
-      '<p><b>作戦</b>：出走前に「ハナを奪う」（' + TD.TACTICS.front.desc + '）か「最後方で待機」（' + TD.TACTICS.back.desc + '）を選ぶと、脚質の特性の代わりにその効果になります。</p>' +
+      '<p><b>作戦</b>：出走前に「ハナを奪う」（' + TD.TACTICS.front.desc + '）か「最後方で待機」（' + TD.TACTICS.back.desc + '）を選ぶと、<b>脚質の特性に上乗せ</b>でその効果が加わります。</p>' +
       '<p><b>人気</b>：最終ターンに1番人気+1、2・3番人気+0.5。<b>芝・ダート適性</b>：最終ターンに A+1／B±0／C−1。<b>馬場</b>：稍重・重は毎ターンのスタミナ消費+1、不良は+2。重・不良ではダートAの馬が最終ターン+1。</p>' +
       '<p><b>格付け</b>：オープン・G3・G2・G1の順にCPUが強くなります（G1はCPUが計画的にカードを使う）。</p>' +
       '<p><b>区間</b>：1000m・1200m・2000m・2200mはターン数が4で割り切れないため、区間の境目のターンは両方の区間能力を割合で混ぜて走ります（0.25や0.5ptが出ることがあります）。</p>' +
@@ -6352,7 +6366,7 @@ window.TD = window.TD || {};
         '<table class="mini"><tr><th>脚質</th><th>特性</th></tr>' + Object.keys(TD.STYLE_TRAITS).map(function (k) { return '<tr><td>' + styleBadge(k) + '</td><td>' + TD.STYLE_TRAITS[k].desc + '</td></tr>'; }).join('') + '</table>' +
         '<p><b>出遅れ・競走中止</b>：スタートで約' + Math.round(TD.MISHAP.slow * 100) + '%の馬が出遅れ、1ターン目の走行ポイントが−' + TD.MISHAP.slowPts + '（調子が悪いと出遅れやすい）。ごくまれにレース中の故障で競走中止になり、その馬は最下位扱いになります（スタミナ0で走り続けたときや、重・不良馬場で起きやすい）。育成馬が競走中止すると、翌月はケガで休養。オプションの「出遅れ・競走中止」で、なしにもできます。</p>' +
         '<p><b>仕掛け</b>：レース中に1回だけ、手札の右下の「⚡仕掛け」ボタンでスパートを開始できます。押したターンからゴールまで毎ターン+' + TD.GO.pts + '、スタミナ消費も毎ターン+' + TD.GO.drain + '。早すぎるとスタミナが切れてバテ、遅すぎると伸びる時間が足りません。距離が短いほど早め（勝負所）、長いほど遅め（最終直線）が目安。CPUも仕掛けてきます。</p>' +
-        '<p><b>作戦</b>：出走馬一覧で、自分の馬の作戦を選べます。選んだ作戦は、その馬の脚質の特性の代わりに使われます（展開の有利不利は元の脚質のまま）。</p>' +
+        '<p><b>作戦</b>：出走馬一覧で、自分の馬の作戦を選べます。作戦は<b>脚質の特性に上乗せ</b>されます（脚質の特性は消えません。展開の有利不利も元の脚質のまま）。作戦が効くかどうかは<b>展開予想</b>しだい：スローペースなら「ハナを奪う」、ハイペース以上なら「最後方で待機」が有利（出走表で◎向き／×不向きを表示）。展開に合えば勝率がはっきり上がり、外すと下がります。</p>' +
         '<table class="mini"><tr><th>作戦</th><th>効果</th></tr>' + TD.TACTIC_LIST.map(function (k) { return '<tr><td>' + TD.TACTICS[k].name + '</td><td>' + (k === 'normal' ? 'その馬の脚質どおり（特性があればそのまま）' : TD.TACTICS[k].desc) + '</td></tr>'; }).join('') + '</table>' +
         '<p><b>芝・ダート適性</b>：馬ごとに芝とダートの適性（A／B／C）があり、最終ターンに A＝+1、B＝±0、C＝−1。ダートはアルバストーン競馬場です。</p>' +
         '<p><b>人気と馬体重</b>：出走馬一覧に出る「人気」は、能力・展開・得意距離・調子・適性に加えて、<b>これまでの成績</b>（前走・近走の着順、重賞勝ち、勝率）から予想した強さの順番です。その下の<b>予想オッズ</b>は「どれくらい勝ちそうか」の目安で、低いほど勝つ見込みが高い馬です（見た目だけで、賭けはありません）。<b>人気馬の底力</b>として、最終ターンに 1番人気+1、2・3番人気+0.5 が加わります。馬体重と前走からの増減（＋・−）は雰囲気を楽しむための表示で、結果には影響しません。人気どおりに決まるとは限らないのが競馬です！</p>' +
