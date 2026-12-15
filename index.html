@@ -972,7 +972,7 @@ html.compact .tac-box { padding: 4px 8px; }
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.3.6</div>
+    <div class="title-ver" id="title-ver">Ver. 1.3.7</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1034,7 +1034,7 @@ html.compact .tac-box { padding: 4px 8px; }
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.3.6';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.3.7';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -3874,6 +3874,25 @@ window.TD = window.TD || {};
   function needExp(v) { return 1 + v; }
   function clampCond(c) { return Math.max(0, Math.min(4, c)); }
   function rand(p) { return Math.random() < p; }
+  /* おまかせ馬名：前半×後半の組み合わせ（10文字以内・実在の有名馬に似た組み合わせは除外） */
+  var NAME_PRE = ['ターフ', 'サンセット', 'ミラクル', 'スカイ', 'ブライト', 'ルミナ', 'アストラ', 'ノーブル', 'クリムゾン', 'シルバー',
+    'エメラル', 'サファイア', 'ルビー', 'ムーン', 'ステラ', 'オーロラ', 'ブリーズ', 'ウィンド', 'ストーム', 'フレア',
+    'ソレイユ', 'ミスティ', 'ロイヤル', 'グラン', 'ネオ', 'ラピス', 'セレス', 'カルマ', 'ヴィヴィ', 'リュミエ',
+    'コメット', 'ポラリス', 'アーク', 'ジェイド', 'ハーモニ', 'マリン', 'フォレスト', 'サクラ', 'ヒカリ', 'ハヤテ'];
+  var NAME_SUF = ['ブレイヴ', 'ダイス', 'オーメン', 'ステップ', 'ロード', 'フォーチュン', 'ランナー', 'ソング', 'ハート', 'ウイング',
+    'ゲート', 'ノヴァ', 'クラウン', 'リーフ', 'ダンサー', 'アロー', 'エール', 'ベル', 'フラッグ', 'ドリーム',
+    'ブーケ', 'チャーム', 'リズム', 'スパーク', 'ホライズン', 'ギャロップ', 'マーチ', 'テイル', 'ノート', 'ミライ'];
+  var NAME_BAN = ['スカイロード', 'ロイヤルハート', 'グランノヴァ', 'ルビーリーフ', 'サクラドリーム', 'ストームダンサー', 'ムーンダンサー', 'ステラマーチ'];
+  function randomNames() {
+    var out = [], taken = {};
+    (TD.HORSES || []).forEach(function (h) { taken[h.name] = 1; });
+    NAME_BAN.forEach(function (n) { taken[n] = 1; });
+    NAME_PRE.forEach(function (a) { NAME_SUF.forEach(function (b) { var n = a + b; if (n.length <= 10 && !taken[n]) out.push(n); }); });
+    for (var i = out.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = out[i]; out[i] = out[j]; out[j] = t; }
+    return out;
+  }
+  TD.randomHorseNames = randomNames;
+
   /* 馬名はカタカナだけ（ひらがなはカタカナに直し、それ以外は取り除く。最大10文字） */
   function toKatakanaName(v) {
     return String(v || '').replace(/[\u3041-\u3096]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) + 0x60); })
@@ -4732,7 +4751,7 @@ window.TD = window.TD || {};
   /* ---------------- 新規作成 ---------------- */
   function openNew() {
     var draft = { name: '', style: '差し', look: '01', fav: 2, surf: 2, parent: -1, growth: 'normal' };
-    var names = ['ターフブレイヴ', 'サンセットダイス', 'ゴールドオーメン', 'ミラクルステップ', 'スカイハイロード', 'ブライトフォーチュン'];
+    var names = randomNames();
     var body =
       '<section class="step"><h3><em>STEP 1</em>馬名（カタカナ10文字まで）</h3>' +
       '<div class="cr-namebox"><input id="cr-name" maxlength="10" placeholder="例：' + names[0] + '" autocomplete="off" autocorrect="off" spellcheck="false">' +
@@ -4777,7 +4796,7 @@ window.TD = window.TD || {};
     nameIn.addEventListener('input', function (e) { if (!composing && !e.isComposing) fixName(); });
     nameIn.addEventListener('blur', fixName);
     if (el.querySelector('#cr-load')) el.querySelector('#cr-load').onclick = function () { TD.Audio.se('click'); openSlots(); };
-    el.querySelector('#cr-rand').onclick = function () { TD.Audio.se('click'); nameIn.value = names[Math.floor(Math.random() * names.length)]; };
+    el.querySelector('#cr-rand').onclick = function () { TD.Audio.se('click'); var n; do { n = names[Math.floor(Math.random() * names.length)]; } while (n === nameIn.value && names.length > 1); nameIn.value = n; };
     el.addEventListener('click', function (e) {
       var t;
       if ((t = e.target.closest('[data-style]'))) { draft.style = t.dataset.style; sel(t, '[data-style]'); }
