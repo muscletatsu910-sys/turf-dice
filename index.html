@@ -936,6 +936,43 @@ html.compact .tac-box { padding: 4px 8px; }
 </style>
 </head>
 <body>
+<!-- ===== 起動時のローディング画面（読み込みが終わると消える） ===== -->
+<div id="boot-loader" style="position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at center,#14482c 0%,#071b10 75%);color:#f4d77a;font-family:'Hiragino Sans','Noto Sans JP',sans-serif;transition:opacity .35s">
+  <style>
+    #boot-loader .bl-logo{font:900 34px/1 Georgia,'Times New Roman',serif;letter-spacing:.08em;color:#f4d77a;text-shadow:0 2px 0 #6b4c0c,0 0 18px rgba(244,215,122,.35)}
+    #boot-loader .bl-sub{font-size:13px;font-weight:800;color:#e9dcae;letter-spacing:.3em;margin-top:-6px}
+    #boot-loader .bl-dice{display:flex;gap:12px}
+    #boot-loader .bl-die{width:30px;height:30px;border-radius:7px;background:#fff;box-shadow:0 3px 0 #b9a76a,0 0 0 2px #c9a640;position:relative;animation:blRoll 1.1s ease-in-out infinite}
+    #boot-loader .bl-die:nth-child(2){animation-delay:.18s}
+    #boot-loader .bl-die i{position:absolute;width:7px;height:7px;border-radius:50%;background:#c8202a}
+    @keyframes blRoll{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-12px) rotate(180deg)}70%{transform:translateY(0) rotate(360deg)}}
+    #boot-loader .bl-bar{width:min(260px,60vw);height:8px;border-radius:5px;background:rgba(255,255,255,.12);border:1px solid rgba(244,215,122,.5);overflow:hidden}
+    #boot-loader .bl-fill{height:100%;width:4%;background:linear-gradient(90deg,#c9a640,#f4d77a);transition:width .25s}
+    #boot-loader .bl-txt{font-size:14px;font-weight:800;letter-spacing:.1em}
+    #boot-loader .bl-slow{display:none;font-size:12px;color:#e9dcae;text-align:center;line-height:1.6}
+    #boot-loader .bl-slow button{margin-top:6px;padding:6px 16px;border-radius:6px;border:1px solid #f4d77a;background:#0f3b24;color:#f4d77a;font-weight:800;font-size:13px}
+  </style>
+  <div class="bl-logo">TURF DICE</div>
+  <div class="bl-sub">ターフダイス</div>
+  <div class="bl-dice"><div class="bl-die"><i style="left:4px;top:4px"></i><i style="right:4px;bottom:4px"></i><i style="left:11.5px;top:11.5px"></i></div><div class="bl-die"><i style="left:4px;top:4px"></i><i style="right:4px;top:4px"></i><i style="left:4px;bottom:4px"></i><i style="right:4px;bottom:4px"></i></div></div>
+  <div class="bl-bar"><div class="bl-fill" id="bl-fill"></div></div>
+  <div class="bl-txt">ローディング中… <span id="bl-pct">0</span>%</div>
+  <div class="bl-slow" id="bl-slow">読み込みに時間がかかっています。<br>電波の良い場所で再読み込みしてください。<br><button onclick="location.reload()">再読み込み</button></div>
+</div>
+<script>
+  (function () {
+    var cur = 0;
+    window.__ld = function (n) { if (n <= cur) return; cur = n; var f = document.getElementById('bl-fill'), t = document.getElementById('bl-pct'); if (f) f.style.width = n + '%'; if (t) t.textContent = n; };
+    window.__ldDone = function () {
+      window.__ld(100); clearTimeout(slow);
+      var el = document.getElementById('boot-loader'); if (!el) return;
+      setTimeout(function () { el.style.opacity = '0'; el.style.pointerEvents = 'none'; setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 400); }, 150);
+    };
+    var slow = setTimeout(function () { var e = document.getElementById('bl-slow'); if (e) e.style.display = 'block'; }, 20000);
+    window.__ld(5);
+  })();
+</script>
+<script>__ld(15)</script>
 <div id="app">
 
   <!-- ===== タイトル ===== -->
@@ -972,7 +1009,7 @@ html.compact .tac-box { padding: 4px 8px; }
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.3.7</div>
+    <div class="title-ver" id="title-ver">Ver. 1.3.8</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1034,7 +1071,7 @@ html.compact .tac-box { padding: 4px 8px; }
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.3.7';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.3.8';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -1200,7 +1237,7 @@ TD.LEGENDS.forEach(function (L) {
   Object.keys(TD.extraHorses).forEach(function (k) { fix(TD.extraHorses[k]); });
 })();
 
-</script>
+</script><script>__ld(40)</script>
 <script>
 /* ===== js/cards.js ===== */
 /* =========================================================
@@ -1268,7 +1305,7 @@ TD.cardUsable = function (card, ctx) {
   }
 };
 
-</script>
+</script><script>__ld(43)</script>
 <script>
 /* ===== js/courses.js ===== */
 /* =========================================================
@@ -1355,7 +1392,7 @@ TD.makeRaceName = function (course, distance, grade) {
   return name + (grade ? '（' + TD.GRADES[grade].label + '）' : '') + ' ' + (course.surface === 'turf' ? '芝' : 'ダ') + distance + 'm';
 };
 
-</script>
+</script><script>__ld(46)</script>
 <script>
 /* ===== js/storage.js ===== */
 /* =========================================================
@@ -1476,7 +1513,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(50)</script>
 <script>
 /* ===== js/audio.js ===== */
 /* =========================================================
@@ -1816,7 +1853,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(53)</script>
 <script>
 /* ===== js/art.js ===== */
 /* =========================================================
@@ -2340,7 +2377,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(57)</script>
 <script>
 /* ===== js/dice.js ===== */
 /* =========================================================
@@ -2394,7 +2431,7 @@ window.TD = window.TD || {};
   TD.Dice = Dice;
 })();
 
-</script>
+</script><script>__ld(60)</script>
 <script>
 /* ===== js/race.js ===== */
 /* =========================================================
@@ -2982,7 +3019,7 @@ window.TD = window.TD || {};
   TD.Race = Race;
 })();
 
-</script>
+</script><script>__ld(64)</script>
 <script>
 /* ===== js/cpu.js ===== */
 /* =========================================================
@@ -3132,7 +3169,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(67)</script>
 <script>
 /* ===== js/commentary.js ===== */
 /* =========================================================
@@ -3329,7 +3366,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(70)</script>
 <script>
 /* ===== js/renderer.js ===== */
 /* =========================================================
@@ -3688,7 +3725,7 @@ window.TD = window.TD || {};
   TD.Renderer = Renderer;
 })();
 
-</script>
+</script><script>__ld(74)</script>
 <script>
 /* ===== js/championship.js ===== */
 /* =========================================================
@@ -3770,7 +3807,7 @@ window.TD = window.TD || {};
   TD.Championship = Championship;
 })();
 
-</script>
+</script><script>__ld(77)</script>
 <script>
 /* ===== js/career.js ===== */
 /* =========================================================
@@ -4944,7 +4981,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(81)</script>
 <script>
 /* ===== js/achievements.js ===== */
 /* =========================================================
@@ -5056,7 +5093,7 @@ window.TD = window.TD || {};
   };
 })();
 
-</script>
+</script><script>__ld(84)</script>
 <script>
 /* ===== js/party.js ===== */
 /* =========================================================
@@ -5170,7 +5207,7 @@ window.TD = window.TD || {};
   TD.Party = { open: open, rematch: function () { return buildConfig(); } };
 })();
 
-</script>
+</script><script>__ld(88)</script>
 <script>
 /* ===== js/tutorial.js ===== */
 /* =========================================================
@@ -5272,7 +5309,7 @@ window.TD = window.TD || {};
   TD.Tutorial = { start: start, on: on, offer: offer, hide: hide };
 })();
 
-</script>
+</script><script>__ld(91)</script>
 <script>
 /* ===== js/main.js ===== */
 /* =========================================================
@@ -6870,6 +6907,7 @@ window.TD = window.TD || {};
   /* ---------------- 起動 ---------------- */
   TitleAnim.init();
   show('title');
+  try { if (window.__ldDone) window.__ldDone(); } catch (e) {}
   setTimeout(function () { if (App.screen === 'title') TD.Tutorial.offer(); }, 900);
 })();
 
