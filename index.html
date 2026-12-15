@@ -964,7 +964,7 @@ html.compact .tac-box { padding: 4px 8px; }
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.3.2</div>
+    <div class="title-ver" id="title-ver">Ver. 1.3.3</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1026,7 +1026,7 @@ html.compact .tac-box { padding: 4px 8px; }
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.3.2';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.3.3';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -1427,7 +1427,7 @@ window.TD = window.TD || {};
           date: new Date().toISOString(), mode: mode, raceName: race.name,
           course: race.course.id, distance: race.distance, horse: player.horse.id,
           rank: player.rank, field: order.length, points: player.total,
-          winner: order[0].horse.id
+          winner: order[0].horse.id, horseName: player.horse.name, winnerName: order[0].horse.name
         });
         r.history = r.history.slice(0, 50);
       }
@@ -6496,6 +6496,8 @@ window.TD = window.TD || {};
     return '<tr><td class="nm">' + label + '</td><td class="num">' + s.runs + '</td><td class="num">' + s.wins + '</td><td class="num">' + rt(s.wins, s.runs) +
       '</td><td class="num">' + rt(s.top2, s.runs) + '</td><td class="num">' + rt(s.top3, s.runs) + '</td></tr>';
   }
+  // 削除した殿堂馬・友達の馬など、もういない馬でも名前を出せるように
+  function horseName(id, saved) { var h = id ? TD.getHorse(id) : null; return h ? h.name : (saved || '（削除された馬）'); }
   function openRecords() {
     var r = TD.Storage.loadRecords(), t = r.total, rt = TD.Storage.rate;
     var head = '<thead><tr><th></th><th>出走</th><th>1着</th><th>勝率</th><th>連対率</th><th>3着内率</th></tr></thead>';
@@ -6517,8 +6519,8 @@ window.TD = window.TD || {};
         r.history.map(function (h) {
           var d = new Date(h.date);
           return '<tr><td>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') +
-            '</td><td class="nm">' + esc(h.raceName) + '</td><td>' + esc(TD.getHorse(h.horse).name) + '</td><td class="num">' + h.rank + '/' + h.field +
-            '</td><td class="num">' + TD.fmt(h.points) + '</td><td>' + esc(TD.getHorse(h.winner).name) + '</td></tr>';
+            '</td><td class="nm">' + esc(h.raceName) + '</td><td>' + esc(horseName(h.horse, h.horseName)) + '</td><td class="num">' + h.rank + '/' + h.field +
+            '</td><td class="num">' + TD.fmt(h.points) + '</td><td>' + esc(horseName(h.winner, h.winnerName)) + '</td></tr>';
         }).join('') + '</tbody></table></div>' : '<p class="note">まだ記録がありません。シングルレースかチャンピオンシップで出走しましょう。</p>') + '</section>';
     body = '<section><h3>実績 ' + TD.Ach.count() + ' / ' + TD.Ach.LIST.length + '</h3>' + TD.Ach.html() + '</section>' + body;
     if (TD.Career.hasHall()) body += '<section><h3>マイホース殿堂</h3>' + TD.Career.hallHTML() + '</section>';
