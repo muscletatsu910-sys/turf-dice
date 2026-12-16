@@ -933,6 +933,14 @@ html.compact .tac-box { padding: 4px 8px; }
 .ht-callouts li::before { content: counter(co); position: absolute; left: 0; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: #e83c3c; border: 2px solid #fff; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
 .ht-ranks .rk-t { color: var(--gold-l, #ffe28a); }
 
+/* 競走中止：操作エリアをロック */
+.race-bottom { position: relative; }
+.race-bottom.dnf-lock > *:not(.dnf-badge) { opacity: .28; filter: grayscale(1); pointer-events: none; }
+.race-bottom .dnf-badge { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(30, 6, 6, .55); pointer-events: auto; text-align: center; }
+.race-bottom .dnf-badge b { padding: 4px 22px; background: #c62828; color: #fff; font-size: 20px; font-weight: 900; letter-spacing: .2em; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+.race-bottom .dnf-badge span { font-size: 12px; font-weight: 700; color: #ffe0e0; text-shadow: 0 1px 2px #000; }
+
 </style>
 </head>
 <body>
@@ -1009,7 +1017,7 @@ html.compact .tac-box { padding: 4px 8px; }
       <button class="howto-btn" data-action="tutorial"><span>▶</span>チュートリアル</button>
       <button class="howto-btn" data-action="howto"><span>？</span>遊び方</button>
     </div>
-    <div class="title-ver" id="title-ver">Ver. 1.3.8</div>
+    <div class="title-ver" id="title-ver">Ver. 1.3.9</div>
     <div class="title-foot">すべての競走馬・競馬場は架空のオリジナルです</div>
   </section>
 
@@ -1071,7 +1079,7 @@ html.compact .tac-box { padding: 4px 8px; }
  * ========================================================= */
 window.TD = window.TD || {};
 
-TD.APP_VERSION = '1.3.8';   // バージョン（更新するたびに上げる）
+TD.APP_VERSION = '1.3.9';   // バージョン（更新するたびに上げる）
 
 /* 得意距離の補完：1200mが得意なら1000mも、2000mと2400mが得意なら2200mも得意とする */
 TD.normFav = function (list) {
@@ -2877,7 +2885,7 @@ window.TD = window.TD || {};
         cardPts = markHit ? card.ptsHit : card.pts;
       }
       var st = r.stamina + (card ? (card.stamina || 0) : 0) - ((card && card.noDrain) || markHit ? 0 : drain);
-      r.stamina = TD.clampStamina(st);
+      if (!r.dnf) r.stamina = TD.clampStamina(st);   // 競走中止した馬はもう走らない
       var fatigue = TD.fatigueOf(r.stamina);
       var favPts = fav ? TD.FAV_DIST.pts + (t >= self.turns - (TD.FAV_DIST.lastTurns || 0) ? (TD.FAV_DIST.lastPts || 0) : 0) : 0;
       var pacePts = (TD.paceFavors(self.pace, r.horse.style) && t >= self.turns - TD.PACE_BONUS.lastTurns) ? TD.PACE_BONUS.lastPts : 0;
@@ -3459,7 +3467,8 @@ window.TD = window.TD || {};
 
   /* T ターン完了時点の目標位置を計算 */
   Renderer.prototype.computeTargets = function (T, extra) {
-    var race = this.race, order = race.order();
+    var race = this.race, order = race.order().filter(function (r) { return !r.dnf; });
+    if (!order.length) order = race.order();
     var M = order[0].total, m = order[order.length - 1].total, spread = Math.max(1, M - m);
     this.k = clamp(this.vw * 0.58 / spread, 4, 15);
     var base = START_X + T * SEG + (extra || 0), k = this.k;
@@ -3481,6 +3490,11 @@ window.TD = window.TD || {};
     });
     items.forEach(function (it) {
       it.d.toX = it.x; it.d.lane = it.lane; it.d.toY = self.laneY(it.lane, L);
+      // 競走中止：その場で止まる（少しだけ惰性で進んで停止）
+      if (it.d.r.dnf) {
+        if (it.d.stopX == null) it.d.stopX = it.d.x + 25;
+        it.d.toX = it.d.stopX; it.d.toY = it.d.y;
+      }
     });
   };
 
@@ -3540,9 +3554,10 @@ window.TD = window.TD || {};
       if (!final) return;
       // ゴール後の流し（確定着順でゴール板を通過）
       self.mode = 'runout';
-      var order = self.race.order(), M = order[0].total, m = order[order.length - 1].total;
+      var order = self.race.order().filter(function (r) { return !r.dnf; }); if (!order.length) order = self.race.order();
+      var M = order[0].total, m = order[order.length - 1].total;
       var dist = (M - m) * self.k + 140;
-      self.disp.forEach(function (d) { d.toX = d.x + dist; d.toY = d.y; d.speedFx = 0; });
+      self.disp.forEach(function (d) { d.toX = d.r.dnf ? d.x : d.x + dist; d.toY = d.y; d.speedFx = 0; });
       return self.animate(1500, easeOut);
     });
   };
@@ -3580,11 +3595,11 @@ window.TD = window.TD || {};
       if (cr.done > soft) v *= Math.max(0.12, (max - cr.done) / (max - soft));
       var dx = Math.min(v * dt, Math.max(0, max - cr.done));
       cr.done += dx;
-      this.disp.forEach(function (d) { d.x += dx; d.vel = dx / Math.max(dt, 0.001); d.moving = dx > 0; });
+      this.disp.forEach(function (d) { if (d.r.dnf) { d.vel = 0; d.moving = false; return; } d.x += dx; d.vel = dx / Math.max(dt, 0.001); d.moving = dx > 0; });
     }
     this.disp.forEach(function (d) {
       var running = d.moving && Math.abs(d.vel) > 5;
-      d.phase += dt * (running ? 13 : 4);
+      if (!d.r.dnf || running) d.phase += dt * (running ? 13 : 4);
       if (!d.moving) d.glow = Math.max(0, d.glow - dt * 0.8);
       // 砂ぼこり
       if (running && self.race.course.theme.dust && Math.random() < 0.5) {
@@ -3629,8 +3644,17 @@ window.TD = window.TD || {};
       var sc = 0.8 + 0.22 * (d.y - G.LANE_TOP) / (G.LANE_BOTTOM - G.LANE_TOP);
       var o = { moving: d.moving && Math.abs(d.vel) > 5, glow: d.glow, speed: d.moving ? d.speedFx : 0, stamina: d.r.stamina, cloth: d.r.horse.markerCloth, scale: d.r.horse.markerScale, sink: d.r.horse.markerSink };
       var img = A.markerImage(d.r.horse);
+      if (d.r.dnf) { o.speed = 0; o.glow = 0; c.save(); c.globalAlpha = 0.5; }
       if (img) A.drawMarkerImage(c, img, sx, d.y, sc, d.r.no, d.phase, o);
       else A.drawChibi(c, sx, d.y, sc, d.r.horse, d.r.no, d.phase, o);
+      if (d.r.dnf) {
+        c.restore();
+        var ty = d.y - (img ? 70 * (d.r.horse.markerScale || 1) : 74) * sc;
+        c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+        var tw = c.measureText('競走中止').width + 10;
+        c.fillStyle = '#c62828'; c.fillRect(sx + 4 - tw / 2, ty - 11, tw, 14);
+        c.fillStyle = '#fff'; c.fillText('競走中止', sx + 4, ty);
+      }
       var hlLabel = self.highlightNo && typeof self.highlightNo === 'object' ? self.highlightNo[d.r.no] : (d.r.no === self.highlightNo ? 'YOU' : null);
       if (hlLabel) {
         c.fillStyle = '#ffd54a';
@@ -6049,17 +6073,18 @@ window.TD = window.TD || {};
         '<div class="dice-btns"><button class="btn btn-gold" id="btn-roll">カードなしで振る</button>' +
         '<button class="btn" id="btn-skip">選択をやめる</button></div></div>';
     R.dice = new TD.Dice($('#dice-holder'));
-    $('#btn-roll').onclick = function () { doTurn(true); };
+    var dnfLocked = function () { return App.R && !App.R.party && App.R.me && App.R.me.dnf; };
+    $('#btn-roll').onclick = function () { if (dnfLocked()) return; doTurn(true); };
     // 2つめのボタンは「カードの選択をやめる」だけ（サイコロは振らない）
-    $('#btn-skip').onclick = function () { if (App.R.busy || App.R.selected == null) return; TD.Audio.se('click'); App.R.selected = null; renderHand(); };
+    $('#btn-skip').onclick = function () { if (dnfLocked() || App.R.busy || App.R.selected == null) return; TD.Audio.se('click'); App.R.selected = null; renderHand(); };
     $('#btn-go').onclick = function () {
-      var p2 = App.R.me; if (!p2 || p2.goTurn != null || App.R.busy) return;
+      var p2 = App.R.me; if (!p2 || dnfLocked() || p2.goTurn != null || App.R.busy) return;
       App.R.goArmed = !App.R.goArmed; TD.Audio.se(App.R.goArmed ? 'accel' : 'click'); renderGo();
       if (App.R.goArmed) toast('⚡ このターンから仕掛け！');
     };
     renderGo();
     $('#hand').addEventListener('click', function (e) {
-      var c = e.target.closest('.scard'); if (!c || R.busy) return;
+      var c = e.target.closest('.scard'); if (!c || R.busy || dnfLocked()) return;
       var idx = +c.dataset.idx;
       if (c.classList.contains('disabled')) { toast(c.dataset.reason || 'このカードは今は使えません'); return; }
       R.selected = R.selected === idx ? null : idx;
@@ -6156,6 +6181,7 @@ window.TD = window.TD || {};
       return;
     }
     var x = tr.results.find(function (r) { return r.no === p.no; });
+    if (x.dnf) { pop.innerHTML = '<span class="warn">競走中止</span>　この馬はここで止まっています'; pop.classList.remove('show'); void pop.offsetWidth; pop.classList.add('show'); return; }
     var parts = ['出目 ' + x.dice, '区間 +' + TD.fmt(x.ability)];
     if (x.fav) parts.push('得意距離 +' + x.fav);
     if (x.pace) parts.push('展開 +' + x.pace);
@@ -6244,17 +6270,31 @@ window.TD = window.TD || {};
       banner(TD.SECTION_NAMES[next], next === 3 ? 'final' : 'sec');
       if (next === 3) { TD.Audio.bgm('final'); TD.Audio.ambience('final'); }
     }
-    R.busy = false;
-    setControls(true);
-    renderHand();
     if (!R.party && p && p.dnf) {
-      // 自分の馬が競走中止：残りは自動で進める
-      setControls(false);
-      var si = $('#sel-info'); if (si) si.innerHTML = '<span class="warn">競走中止…残りのレースを見守ります</span>';
+      // 自分の馬が競走中止：操作はすべて止めて、残りは自動で進める
+      R.busy = false;
+      lockDnf(R);
       App.renderer.startCruise(1.2);
       setTimeout(function () { if (App.R === R) doTurn(false); }, 1100 / speed);
-    } else if (R.party) showHandoff(); else beginDecision();
+    } else { R.busy = false; setControls(true); renderHand(); if (R.party) showHandoff(); else beginDecision(); }
     if (R.tutorial) TD.Tutorial.on('turn', { turn: race.turn, section: next });
+  }
+
+  /* 自分の馬が競走中止：手札・サイコロ・仕掛けを押せなくして、はっきり表示 */
+  function lockDnf(R) {
+    R.selected = null; R.goArmed = false;
+    setControls(false);
+    var rb = $('#race-bottom'); if (!rb) return;
+    if (!rb.classList.contains('dnf-lock')) {
+      rb.classList.add('dnf-lock');
+      renderHand();
+      var bd = document.createElement('div'); bd.className = 'dnf-badge';
+      bd.innerHTML = '<b>競走中止</b><span>故障のため、このレースはここまで。残りのレースを見守ります</span>';
+      rb.appendChild(bd);
+      toast('競走中止…この馬はここで止まります');
+    }
+    $$('#race-bottom button').forEach(function (b) { b.disabled = true; });
+    var si = $('#sel-info'); if (si) si.innerHTML = '<span class="warn">競走中止</span>';
   }
 
   async function finishRace() {
@@ -6824,7 +6864,8 @@ window.TD = window.TD || {};
     page: page, modal: modal, closeModal: closeModal, toast: toast, show: show, goTitle: goTitle,
     openEntries: function (cfg) { openEntries(cfg); }, horseCard: horseCard, fixImages: fixImages,
     esc: esc, styleBadge: styleBadge, abilityBars: abilityBars, wait: wait,
-    gradeBadge: gradeBadge, condBadge: condBadge, startRace: function (cfg) { startRace(cfg); }
+    gradeBadge: gradeBadge, condBadge: condBadge, startRace: function (cfg) { startRace(cfg); },
+    _race: function () { return App.R; }
   };
 
   /* ---------------- 横画面固定 ----------------
